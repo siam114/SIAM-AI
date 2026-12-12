@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
+import healthRouter from './routes/health.routes.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -15,6 +16,9 @@ app.use(
   })
 );
 app.use(express.json());
+
+// API routes
+app.use('/api/v1/health', healthRouter);
 
 // Start server
 app.listen(PORT, () => {
