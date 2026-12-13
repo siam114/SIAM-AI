@@ -1,11 +1,16 @@
 import { NextFunction, Request, Response } from 'express';
-import { ApiError } from '../utils/ApiError.js';
+import { ZodError } from 'zod';
+import { ApiError, ErrorDetail } from '../utils/ApiError.js';
+import { logger } from '../utils/logger.js';
+import { getSanitizedRequestPath } from './requestLogger.middleware.js';
+import { formatZodError } from './validate.middleware.js';
 
 interface ErrorResponseBody {
   success: false;
   message: string;
   error: {
     statusCode: number;
+    details?: ErrorDetail[];
     stack?: string;
   };
   timestamp: string;
@@ -27,7 +32,7 @@ const isJsonSyntaxError = (err: unknown): err is SyntaxError => {
  */
 export const errorHandler = (
   err: unknown,
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ): void => {
@@ -41,11 +46,18 @@ export const errorHandler = (
   let statusCode = 500;
   let message = 'Internal server error';
   let isOperational = false;
+  let details: ErrorDetail[] | undefined;
 
   if (err instanceof ApiError) {
     statusCode = err.statusCode;
     isOperational = err.isOperational;
     message = err.isOperational || isDevelopment ? err.message : 'Internal server error';
+    details = err.isOperational ? err.details : undefined;
+  } else if (err instanceof ZodError) {
+    statusCode = 400;
+    isOperational = true;
+    message = 'Validation failed';
+    details = formatZodError(err);
   } else if (isJsonSyntaxError(err)) {
     statusCode = 400;
     isOperational = true;
@@ -54,8 +66,33 @@ export const errorHandler = (
     message = err.message;
   }
 
-  if (!isOperational) {
-    console.error('[Unhandled Error]', err);
+  const errorLogContext = {
+    requestId: req.requestId,
+    method: req.method,
+    url: getSanitizedRequestPath(req),
+    statusCode,
+    isOperational,
+  };
+
+  if (!isOperational || statusCode >= 500) {
+    logger.error(
+      {
+        ...errorLogContext,
+        err:
+          err instanceof Error
+            ? { name: err.name, message: err.message, stack: err.stack }
+            : { message: String(err) },
+      },
+      'Server error handled'
+    );
+  } else {
+    logger.warn(
+      {
+        ...errorLogContext,
+        message,
+      },
+      'Operational request error handled'
+    );
   }
 
   const responseBody: ErrorResponseBody = {
@@ -63,6 +100,7 @@ export const errorHandler = (
     message,
     error: {
       statusCode,
+      ...(details && details.length > 0 ? { details } : {}),
       ...(isDevelopment && err instanceof Error && err.stack ? { stack: err.stack } : {}),
     },
     timestamp: new Date().toISOString(),
