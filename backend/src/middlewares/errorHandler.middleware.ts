@@ -25,6 +25,15 @@ const isJsonSyntaxError = (err: unknown): err is SyntaxError => {
   );
 };
 
+const isPayloadTooLargeError = (err: unknown): boolean => {
+  return (
+    typeof err === 'object' &&
+    err !== null &&
+    'type' in err &&
+    (err as { type?: unknown }).type === 'entity.too.large'
+  );
+};
+
 /**
  * Centralized Express error-handling middleware.
  * Distinguishes operational ApiError instances from unexpected errors
@@ -62,6 +71,10 @@ export const errorHandler = (
     statusCode = 400;
     isOperational = true;
     message = 'Invalid JSON payload';
+  } else if (isPayloadTooLargeError(err)) {
+    statusCode = 413;
+    isOperational = true;
+    message = 'Payload too large';
   } else if (isDevelopment && err instanceof Error && err.message) {
     message = err.message;
   }

@@ -1,4 +1,5 @@
 import { Request, Response, Router } from 'express';
+import { strictLimiter } from '../middlewares/rateLimit.middleware.js';
 import { validate } from '../middlewares/validate.middleware.js';
 import {
   LoginInput,
@@ -20,6 +21,8 @@ import {
  * 3. Reuse `registerSchema`, `loginSchema`, and `validate` in the real auth routes.
  */
 const validationTestRouter = Router();
+
+validationTestRouter.use(strictLimiter);
 
 validationTestRouter.post(
   '/register',
