@@ -40,6 +40,7 @@ describe('env.config parseEnv', () => {
     expect(() => parseEnv({ NODE_ENV: 'staging' })).toThrow(/NODE_ENV/);
     expect(() => parseEnv({ TRUST_PROXY: 'true' })).toThrow(/TRUST_PROXY/);
     expect(() => parseEnv({ CORS_ORIGIN: '*' })).toThrow(/CORS_ORIGIN/);
+    expect(() => parseEnv({ CORS_ORIGIN: ' , ' })).toThrow(/CORS_ORIGIN/);
     expect(() => parseEnv({ CORS_ORIGIN: 'not-a-url' })).toThrow(/CORS_ORIGIN/);
     expect(() => parseEnv({ LOG_LEVEL: 'verbose' })).toThrow(/LOG_LEVEL/);
   });
