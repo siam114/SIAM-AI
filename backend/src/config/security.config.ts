@@ -1,16 +1,11 @@
 import { CorsOptions } from 'cors';
 import { ApiError } from '../utils/ApiError.js';
+import { env } from './env.config.js';
 
 /**
- * Parses comma-separated CORS origins from CORS_ORIGIN, defaulting to local dev origin.
+ * Returns the validated CORS origin allowlist.
  */
-export const getAllowedOrigins = (): string[] => {
-  const raw = process.env.CORS_ORIGIN || 'http://localhost:3000';
-  return raw
-    .split(',')
-    .map((origin) => origin.trim())
-    .filter((origin) => origin.length > 0 && origin !== '*');
-};
+export const getAllowedOrigins = (): string[] => env.CORS_ORIGIN;
 
 /**
  * Builds CORS options enforcing an explicit origin allowlist for browser requests
@@ -37,23 +32,6 @@ export const createCorsOptions = (): CorsOptions => {
 };
 
 /**
- * Resolves a safe Express `trust proxy` setting from TRUST_PROXY.
- * Avoids blindly enabling `trust proxy = true` to prevent IP spoofing.
+ * Returns the validated Express `trust proxy` setting.
  */
-export const getTrustProxySetting = (): boolean | number | string => {
-  const raw = process.env.TRUST_PROXY?.trim();
-  if (!raw || raw.toLowerCase() === 'false') {
-    return false;
-  }
-
-  const hops = Number(raw);
-  if (Number.isInteger(hops) && hops >= 0) {
-    return hops;
-  }
-
-  if (raw === 'loopback' || raw === 'uniquelocal') {
-    return raw;
-  }
-
-  return false;
-};
+export const getTrustProxySetting = (): boolean | number | string => env.TRUST_PROXY;

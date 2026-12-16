@@ -1,5 +1,6 @@
 import { NextFunction, Request, Response } from 'express';
 import { ZodError } from 'zod';
+import { env } from '../config/env.config.js';
 import { ApiError, ErrorDetail } from '../utils/ApiError.js';
 import { logger } from '../utils/logger.js';
 import { getSanitizedRequestPath } from './requestLogger.middleware.js';
@@ -50,7 +51,7 @@ export const errorHandler = (
     return;
   }
 
-  const isDevelopment = process.env.NODE_ENV === 'development';
+  const isDevelopment = env.NODE_ENV === 'development';
 
   let statusCode = 500;
   let message = 'Internal server error';

@@ -1,14 +1,14 @@
 import pino from 'pino';
+import { env } from '../config/env.config.js';
 
-const isDevelopment = process.env.NODE_ENV === 'development';
-const logLevel = process.env.LOG_LEVEL || (isDevelopment ? 'debug' : 'info');
+const isDevelopment = env.NODE_ENV === 'development';
 
 /**
  * Central structured Pino logger.
  * Outputs readable logs via pino-pretty in development and structured JSON in production.
  */
 export const logger = pino({
-  level: logLevel,
+  level: env.LOG_LEVEL,
   base: {
     service: 'siam-ai-backend',
   },
