@@ -1,8 +1,7 @@
 import express from 'express';
 import cors from 'cors';
 import helmet from 'helmet';
-import healthRouter from './routes/health.routes.js';
-import validationTestRouter from './routes/validationTest.routes.js';
+import apiV1Router from './routes/index.js';
 import { createCorsOptions, getTrustProxySetting } from './config/security.config.js';
 import { apiLimiter } from './middlewares/rateLimit.middleware.js';
 import { requestLogger } from './middlewares/requestLogger.middleware.js';
@@ -22,14 +21,9 @@ app.use(helmet());
 app.use(cors(createCorsOptions()));
 app.use(express.json({ limit: '100kb' }));
 
-// General API rate limiter
+// General API rate limiter and versioned routes
 app.use('/api/v1', apiLimiter);
-
-// API routes
-app.use('/api/v1/health', healthRouter);
-
-// Temporary validation test routes (remove once real auth endpoints are implemented)
-app.use('/api/v1/validation-test', validationTestRouter);
+app.use('/api/v1', apiV1Router);
 
 // Error handling middlewares (must be registered after all routes)
 app.use(notFound);

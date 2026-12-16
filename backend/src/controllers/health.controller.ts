@@ -1,11 +1,11 @@
 import { Request, Response } from 'express';
+import { sendSuccess } from '../utils/apiResponse.js';
 
 /**
  * Responds with the backend service health status without querying PostgreSQL.
  */
 export const getHealth = (_req: Request, res: Response): void => {
-  res.status(200).json({
-    success: true,
+  sendSuccess(res, {
     message: 'SIAM AI Backend is running',
     data: {
       status: 'healthy',
