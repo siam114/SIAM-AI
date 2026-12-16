@@ -79,23 +79,48 @@ const envSchema = z.object({
   DATABASE_URL: z.string().min(1).optional(),
 });
 
-const parsedEnv = envSchema.safeParse(process.env);
-
-if (!parsedEnv.success) {
-  const safeIssues = parsedEnv.error.issues
-    .map((issue) => `- ${issue.path.join('.') || 'env'}: ${issue.message}`)
-    .join('\n');
-
-  console.error(`Invalid environment configuration:\n${safeIssues}`);
-  process.exit(1);
+export interface AppEnv {
+  NODE_ENV: (typeof NODE_ENV_VALUES)[number];
+  PORT: number;
+  CORS_ORIGIN: string[];
+  TRUST_PROXY: boolean | number | string;
+  LOG_LEVEL: (typeof LOG_LEVEL_VALUES)[number];
+  DATABASE_URL: string | undefined;
 }
 
-export const env = {
-  NODE_ENV: parsedEnv.data.NODE_ENV,
-  PORT: parsedEnv.data.PORT,
-  CORS_ORIGIN: parsedEnv.data.CORS_ORIGIN,
-  TRUST_PROXY: parsedEnv.data.TRUST_PROXY,
-  LOG_LEVEL:
-    parsedEnv.data.LOG_LEVEL ?? (parsedEnv.data.NODE_ENV === 'development' ? 'debug' : 'info'),
-  DATABASE_URL: parsedEnv.data.DATABASE_URL,
-} as const;
+/**
+ * Parses and validates environment variables without mutating process state.
+ * Throws a descriptive error containing only field names and safe messages on failure.
+ */
+export const parseEnv = (rawEnv: Record<string, string | undefined>): AppEnv => {
+  const parsedEnv = envSchema.safeParse(rawEnv);
+
+  if (!parsedEnv.success) {
+    const safeIssues = parsedEnv.error.issues
+      .map((issue) => `- ${issue.path.join('.') || 'env'}: ${issue.message}`)
+      .join('\n');
+
+    throw new Error(`Invalid environment configuration:\n${safeIssues}`);
+  }
+
+  return {
+    NODE_ENV: parsedEnv.data.NODE_ENV,
+    PORT: parsedEnv.data.PORT,
+    CORS_ORIGIN: parsedEnv.data.CORS_ORIGIN,
+    TRUST_PROXY: parsedEnv.data.TRUST_PROXY,
+    LOG_LEVEL:
+      parsedEnv.data.LOG_LEVEL ?? (parsedEnv.data.NODE_ENV === 'development' ? 'debug' : 'info'),
+    DATABASE_URL: parsedEnv.data.DATABASE_URL,
+  };
+};
+
+const loadEnv = (): AppEnv => {
+  try {
+    return parseEnv(process.env);
+  } catch (error) {
+    console.error(error instanceof Error ? error.message : 'Invalid environment configuration');
+    process.exit(1);
+  }
+};
+
+export const env: AppEnv = loadEnv();
