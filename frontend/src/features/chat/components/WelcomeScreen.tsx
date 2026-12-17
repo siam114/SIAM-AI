@@ -1,0 +1,61 @@
+'use client';
+
+import { BookOpen, Compass, Hammer, Lightbulb, Sparkles } from 'lucide-react';
+import { SUGGESTED_PROMPTS } from '@/features/chat/mockChat';
+
+interface WelcomeScreenProps {
+  onSelectPrompt: (prompt: string) => void;
+}
+
+const PROMPT_ICONS = {
+  build: Hammer,
+  learn: BookOpen,
+  solve: Lightbulb,
+  explore: Compass,
+} as const;
+
+export function WelcomeScreen({ onSelectPrompt }: WelcomeScreenProps) {
+  return (
+    <div className="flex flex-1 flex-col items-center justify-center px-4 py-10 sm:px-6">
+      <div className="w-full max-w-2xl text-center">
+        <div className="mx-auto mb-5 flex h-12 w-12 items-center justify-center rounded-2xl border border-border bg-card text-primary">
+          <Sparkles className="h-5 w-5" aria-hidden="true" />
+        </div>
+
+        <p className="text-xs font-medium tracking-wider text-primary uppercase">SIAM AI</p>
+        <h2 className="mt-2 text-2xl font-semibold tracking-tight text-foreground sm:text-3xl">
+          Hello, Siam.
+        </h2>
+        <p className="mt-1 text-lg font-medium text-foreground/90">What can I help you with?</p>
+        <p className="mx-auto mt-2 max-w-md text-xs text-muted-foreground sm:text-sm">
+          Your personal AI workspace. Choose a prompt below or start typing to test the local
+          assistant flow.
+        </p>
+
+        <div className="mt-8 grid grid-cols-1 gap-3 text-left sm:grid-cols-2">
+          {SUGGESTED_PROMPTS.map((item) => {
+            const Icon = PROMPT_ICONS[item.id as keyof typeof PROMPT_ICONS] ?? Sparkles;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => onSelectPrompt(item.prompt)}
+                className="surface-card group flex items-start gap-3 p-4 text-left transition-colors hover:border-primary/50 hover:bg-accent/60"
+              >
+                <div className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="text-sm font-medium text-foreground">{item.title}</p>
+                  <p className="mt-0.5 truncate text-xs text-muted-foreground">
+                    {item.description}
+                  </p>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}

@@ -1,7 +1,9 @@
 'use client';
 
 import { Menu, Sparkles } from 'lucide-react';
+import { ChatWorkspace } from '@/features/chat/components/ChatWorkspace';
 import { MOCK_CONVERSATIONS } from '@/features/chat/mockConversations';
+import { useChatStore } from '@/stores/useChatStore';
 import { useLayoutStore } from '@/stores/useLayoutStore';
 import { MobileSidebar } from './MobileSidebar';
 import { Sidebar } from './Sidebar';
@@ -19,8 +21,11 @@ export function AppShell() {
     setSearchQuery,
   } = useLayoutStore();
 
+  const clearMessages = useChatStore((state) => state.clearMessages);
+
   const handleNewChat = () => {
     setActiveConversation(null);
+    clearMessages();
   };
 
   return (
@@ -63,16 +68,8 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="flex flex-1 flex-col items-center justify-center overflow-y-auto p-6 sm:p-8">
-          <div className="surface-card w-full max-w-md p-8 text-center">
-            <div className="mx-auto mb-4 flex h-10 w-10 items-center justify-center rounded-xl bg-primary/15 text-primary">
-              <Sparkles className="h-5 w-5" aria-hidden="true" />
-            </div>
-            <h1 className="text-xl font-semibold tracking-tight text-foreground">
-              Welcome to SIAM AI
-            </h1>
-            <p className="mt-2 text-sm text-muted-foreground">Your personal AI workspace.</p>
-          </div>
+        <main className="flex min-h-0 flex-1 flex-col">
+          <ChatWorkspace />
         </main>
       </div>
     </div>
