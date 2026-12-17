@@ -43,7 +43,7 @@ export function MessageComposer({ disabled = false, onSend }: MessageComposerPro
             onKeyDown={handleKeyDown}
             placeholder="Message SIAM AI..."
             aria-label="Message SIAM AI"
-            className="max-h-40 w-full resize-none bg-transparent px-1.5 py-1 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
+            className="max-h-40 w-full resize-none bg-transparent px-1.5 py-1 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
           />
 
           <div className="flex items-center justify-between gap-2">
