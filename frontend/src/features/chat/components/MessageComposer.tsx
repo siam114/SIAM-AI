@@ -35,7 +35,7 @@ export function MessageComposer({ disabled = false, onSend }: MessageComposerPro
   return (
     <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-4 sm:px-6">
       <form onSubmit={handleSubmit} className="mx-auto w-full max-w-3xl">
-        <div className="surface-card flex flex-col gap-2 p-2.5 transition-colors focus-within:border-ring">
+        <div className="surface-card flex flex-col gap-2 p-3 transition-colors focus-within:border-ring sm:p-3.5">
           <textarea
             rows={2}
             value={value}
@@ -43,7 +43,7 @@ export function MessageComposer({ disabled = false, onSend }: MessageComposerPro
             onKeyDown={handleKeyDown}
             placeholder="Message SIAM AI..."
             aria-label="Message SIAM AI"
-            className="max-h-40 w-full resize-none bg-transparent px-1.5 py-1 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
+            className="max-h-40 w-full resize-none bg-transparent px-2 py-1.5 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none focus-visible:outline-none"
           />
 
           <div className="flex items-center justify-between gap-2">
