@@ -1,5 +1,6 @@
 import { SETTINGS_SECTIONS } from '@/features/settings/data/settingsSections';
 import { SettingsSectionId } from '@/features/settings/types/settings.types';
+import { AppearanceSettings } from './AppearanceSettings';
 
 interface SettingsContentProps {
   activeSection: SettingsSectionId;
@@ -16,13 +17,17 @@ export function SettingsContent({ activeSection }: SettingsContentProps) {
       </h2>
       <p className="mt-1 text-xs text-muted-foreground">{section.description}</p>
 
-      <div className="mt-6 rounded-lg border border-dashed border-border bg-background/50 p-5">
-        <p className="text-xs text-muted-foreground">
-          {section.id === 'general'
-            ? 'General preferences will be available here.'
-            : `${section.label} controls will be implemented in an upcoming step.`}
-        </p>
-      </div>
+      {section.id === 'appearance' ? (
+        <AppearanceSettings />
+      ) : (
+        <div className="mt-6 rounded-lg border border-dashed border-border bg-background/50 p-5">
+          <p className="text-xs text-muted-foreground">
+            {section.id === 'general'
+              ? 'General preferences will be available here.'
+              : `${section.label} controls will be implemented in an upcoming step.`}
+          </p>
+        </div>
+      )}
     </section>
   );
 }
