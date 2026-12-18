@@ -154,6 +154,7 @@ export function NeuralAICore({
   const uid = useId().replace(/:/g, '');
   const prefersReducedMotion = useReducedMotion();
   const pixelSize = typeof size === 'number' ? size : SIZE_MAP[size];
+  const isCompact = pixelSize <= 28;
   const cfg = STATE_CONFIG[state];
 
   const auraId = `aura-${uid}`;
@@ -296,7 +297,11 @@ export function NeuralAICore({
         />
 
         {/* Neural connections */}
-        <g stroke={`url(#${lineGradId})`} strokeWidth="0.85" strokeLinecap="round">
+        <g
+          stroke={`url(#${lineGradId})`}
+          strokeWidth={isCompact ? '1.35' : '0.85'}
+          strokeLinecap="round"
+        >
           {CONNECTIONS.map(([a, b], index) => (
             <motion.line
               key={`${a.id}-${b.id}`}
@@ -337,7 +342,7 @@ export function NeuralAICore({
               key={node.id}
               cx={node.x}
               cy={node.y}
-              r={node.r}
+              r={isCompact ? node.r * 1.25 : node.r}
               fill={
                 state === 'listening' ? '#22d3ee' : node.tone === 'cyan' ? '#22d3ee' : '#8b5cf6'
               }
