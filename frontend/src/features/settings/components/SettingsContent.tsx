@@ -1,5 +1,6 @@
 import { SETTINGS_SECTIONS } from '@/features/settings/data/settingsSections';
 import { SettingsSectionId } from '@/features/settings/types/settings.types';
+import { AIPreferencesSettings } from './AIPreferencesSettings';
 import { AppearanceSettings } from './AppearanceSettings';
 
 interface SettingsContentProps {
@@ -19,6 +20,8 @@ export function SettingsContent({ activeSection }: SettingsContentProps) {
 
       {section.id === 'appearance' ? (
         <AppearanceSettings />
+      ) : section.id === 'ai-preferences' ? (
+        <AIPreferencesSettings />
       ) : (
         <div className="mt-6 rounded-lg border border-dashed border-border bg-background/50 p-5">
           <p className="text-xs text-muted-foreground">

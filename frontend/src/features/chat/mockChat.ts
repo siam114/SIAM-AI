@@ -1,11 +1,6 @@
-import { AIModel } from '@/types/chat';
+import { AI_MODELS } from '@/config/aiModels';
 
-export const MOCK_MODELS: AIModel[] = [
-  { id: 'gpt-4.1', name: 'GPT-4.1', provider: 'OpenAI' },
-  { id: 'gpt-4o', name: 'GPT-4o', provider: 'OpenAI' },
-  { id: 'gemini-2.5-flash', name: 'Gemini 2.5 Flash', provider: 'Google' },
-  { id: 'gemini-2.5-pro', name: 'Gemini 2.5 Pro', provider: 'Google' },
-];
+export const MOCK_MODELS = AI_MODELS;
 
 export interface SuggestedPrompt {
   id: string;
