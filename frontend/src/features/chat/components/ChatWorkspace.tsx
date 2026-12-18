@@ -10,7 +10,8 @@ import { WelcomeScreen } from './WelcomeScreen';
 
 export function ChatWorkspace() {
   const activeConversationId = useLayoutStore((state) => state.activeConversationId);
-  const { messages, selectedModelId, isThinking, setSelectedModelId, sendMessage } = useChatStore();
+  const { messages, selectedModelId, isThinking, coreState, setSelectedModelId, sendMessage } =
+    useChatStore();
 
   const activeConversation = MOCK_CONVERSATIONS.find((c) => c.id === activeConversationId);
   const headerTitle = activeConversation ? activeConversation.title : 'New Chat';
@@ -19,6 +20,7 @@ export function ChatWorkspace() {
     <div className="flex min-h-0 flex-1 flex-col">
       <ChatHeader
         title={headerTitle}
+        coreState={coreState}
         selectedModelId={selectedModelId}
         onSelectModel={setSelectedModelId}
       />
