@@ -1,6 +1,7 @@
 'use client';
 
 import { ChevronUp, HelpCircle, LogOut, Settings, User } from 'lucide-react';
+import Link from 'next/link';
 import { useState } from 'react';
 
 interface UserProfileProps {
@@ -27,18 +28,31 @@ export function UserProfile({ isCollapsed = false }: UserProfileProps) {
             isCollapsed ? 'left-2' : 'right-3 left-3 w-auto'
           }`}
         >
-          {MENU_ITEMS.map(({ label, icon: Icon }) => (
-            <button
-              key={label}
-              type="button"
-              role="menuitem"
-              onClick={() => setIsMenuOpen(false)}
-              className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-xs text-foreground transition-colors hover:bg-accent"
-            >
-              <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-              <span>{label}</span>
-            </button>
-          ))}
+          {MENU_ITEMS.map(({ label, icon: Icon }) =>
+            label === 'Settings' ? (
+              <Link
+                key={label}
+                href="/settings"
+                role="menuitem"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-xs text-foreground transition-colors hover:bg-accent"
+              >
+                <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                <span>{label}</span>
+              </Link>
+            ) : (
+              <button
+                key={label}
+                type="button"
+                role="menuitem"
+                onClick={() => setIsMenuOpen(false)}
+                className="flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-xs text-foreground transition-colors hover:bg-accent"
+              >
+                <Icon className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                <span>{label}</span>
+              </button>
+            )
+          )}
         </div>
       )}
 
