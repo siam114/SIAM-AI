@@ -15,6 +15,7 @@ export function ProfileSettings() {
   const [draftName, setDraftName] = useState(fullName);
   const [draftAvatar, setDraftAvatar] = useState<string | null>(avatarUrl);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -25,6 +26,7 @@ export function ProfileSettings() {
     setDraftName(fullName);
     setDraftAvatar(avatarUrl);
     setError(null);
+    setNotice(null);
     setIsEditing(true);
   };
 
@@ -69,8 +71,9 @@ export function ProfileSettings() {
       return;
     }
 
-    updateProfile({ fullName: trimmed, avatarUrl: draftAvatar });
+    const result = updateProfile({ fullName: trimmed, avatarUrl: draftAvatar });
     setError(null);
+    setNotice(result.notice ?? null);
     setIsEditing(false);
   };
 
@@ -112,6 +115,12 @@ export function ProfileSettings() {
             </button>
           )}
         </div>
+
+        {notice && (
+          <p role="status" className="text-xs text-warning">
+            {notice}
+          </p>
+        )}
 
         {isEditing && (
           <div className="space-y-4 rounded-lg border border-border bg-background/40 p-4">

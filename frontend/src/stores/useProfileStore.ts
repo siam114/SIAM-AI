@@ -57,9 +57,14 @@ export const getStoredProfile = (): UserProfileData => {
   }
 };
 
+export interface UpdateProfileResult {
+  avatarPersisted: boolean;
+  notice?: string;
+}
+
 interface ProfileState extends UserProfileData {
   initProfile: () => void;
-  updateProfile: (updates: { fullName: string; avatarUrl: string | null }) => void;
+  updateProfile: (updates: { fullName: string; avatarUrl: string | null }) => UpdateProfileResult;
 }
 
 export const useProfileStore = create<ProfileState>((set) => ({
@@ -70,21 +75,33 @@ export const useProfileStore = create<ProfileState>((set) => ({
   updateProfile: ({ fullName, avatarUrl }) => {
     const cleanName = fullName.trim().slice(0, 60);
     if (!cleanName) {
-      return;
+      return { avatarPersisted: false };
+    }
+
+    const canPersistAvatar = isValidAvatarUrl(avatarUrl);
+    let avatarPersisted = canPersistAvatar;
+    let notice: string | undefined;
+
+    if (avatarUrl && !canPersistAvatar) {
+      notice =
+        'Profile saved for this session, but the avatar image is too large to persist across browser refreshes.';
     }
 
     if (typeof window !== 'undefined') {
       try {
         const toStore = {
           fullName: cleanName,
-          avatarUrl: isValidAvatarUrl(avatarUrl) ? avatarUrl : null,
+          avatarUrl: canPersistAvatar ? avatarUrl : null,
         };
         window.localStorage.setItem(PROFILE_STORAGE_KEY, JSON.stringify(toStore));
       } catch {
-        // Ignore storage quota errors gracefully
+        avatarPersisted = false;
+        notice =
+          'Profile saved for this session, but browser storage is full so changes may not persist after refresh.';
       }
     }
 
     set({ fullName: cleanName, avatarUrl });
+    return { avatarPersisted, notice };
   },
 }));
