@@ -2,7 +2,8 @@
 
 import { ChevronUp, HelpCircle, LogOut, Settings, User } from 'lucide-react';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useProfileStore } from '@/stores/useProfileStore';
 
 interface UserProfileProps {
   isCollapsed?: boolean;
@@ -17,6 +18,13 @@ const MENU_ITEMS = [
 
 export function UserProfile({ isCollapsed = false }: UserProfileProps) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const { fullName, avatarUrl, accountType, initProfile } = useProfileStore();
+
+  useEffect(() => {
+    initProfile();
+  }, [initProfile]);
+
+  const initial = fullName.trim().charAt(0).toUpperCase() || 'S';
 
   return (
     <div className="relative border-t border-border p-3">
@@ -67,13 +75,22 @@ export function UserProfile({ isCollapsed = false }: UserProfileProps) {
         }`}
       >
         <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/15 text-xs font-semibold text-primary">
-            S
+          <div className="flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary/15 text-xs font-semibold text-primary">
+            {avatarUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={avatarUrl}
+                alt={`${fullName} avatar`}
+                className="h-full w-full object-cover"
+              />
+            ) : (
+              <span>{initial}</span>
+            )}
           </div>
           {!isCollapsed && (
             <div className="truncate">
-              <p className="truncate text-xs font-medium text-foreground">Siam</p>
-              <p className="truncate text-[11px] text-muted-foreground">Free</p>
+              <p className="truncate text-xs font-medium text-foreground">{fullName}</p>
+              <p className="truncate text-[11px] text-muted-foreground">{accountType}</p>
             </div>
           )}
         </div>
