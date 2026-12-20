@@ -27,7 +27,7 @@ export function ModelSelector({ selectedModelId, onSelectModel }: ModelSelectorP
         className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
       >
         <Cpu className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-        <span className="truncate">{selectedModel.name}</span>
+        <span className="max-w-[120px] truncate sm:max-w-none">{selectedModel.name}</span>
         <ChevronDown
           className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${
             isOpen ? 'rotate-180' : ''

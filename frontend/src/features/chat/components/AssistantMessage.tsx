@@ -19,7 +19,7 @@ export function AssistantMessage({ message }: AssistantMessageProps) {
             <span className="text-[11px] text-muted-foreground">{message.modelName}</span>
           )}
         </div>
-        <div className="prose-ai text-sm whitespace-pre-wrap text-foreground/90">
+        <div className="prose-ai text-sm break-words whitespace-pre-wrap text-foreground/90">
           {message.content}
         </div>
       </div>

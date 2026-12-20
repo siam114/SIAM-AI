@@ -33,7 +33,7 @@ export function MessageComposer({ disabled = false, onSend }: MessageComposerPro
   };
 
   return (
-    <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-4 sm:px-6">
+    <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6">
       <form onSubmit={handleSubmit} className="mx-auto w-full max-w-3xl">
         <div className="surface-card flex flex-col gap-2 p-3 transition-colors focus-within:border-ring sm:p-3.5">
           <textarea

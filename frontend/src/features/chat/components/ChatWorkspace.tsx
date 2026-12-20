@@ -41,19 +41,21 @@ export function ChatWorkspace() {
       )}
 
       {error && (
-        <div
-          role="alert"
-          className="mx-auto mb-2 flex w-full max-w-3xl items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2 text-xs text-destructive"
-        >
-          <span>{error}</span>
-          <button
-            type="button"
-            onClick={clearError}
-            aria-label="Dismiss error"
-            className="rounded p-0.5 transition-colors hover:bg-destructive/20"
+        <div className="px-4 sm:px-6">
+          <div
+            role="alert"
+            className="mx-auto mb-2 flex w-full max-w-3xl items-center justify-between gap-3 rounded-lg border border-destructive/40 bg-destructive/10 px-3.5 py-2 text-xs text-destructive"
           >
-            <X className="h-3.5 w-3.5" />
-          </button>
+            <span className="min-w-0 break-words">{error}</span>
+            <button
+              type="button"
+              onClick={clearError}
+              aria-label="Dismiss error"
+              className="shrink-0 rounded p-0.5 transition-colors hover:bg-destructive/20"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
         </div>
       )}
 
