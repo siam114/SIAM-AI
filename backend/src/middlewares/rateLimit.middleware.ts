@@ -46,3 +46,11 @@ export const strictLimiter = createRateLimiter({
   windowMs: 15 * 60 * 1000,
   max: 10,
 });
+
+/**
+ * Dedicated chat rate limiter: 30 requests per 15 minutes per IP.
+ */
+export const chatLimiter = createRateLimiter({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+});

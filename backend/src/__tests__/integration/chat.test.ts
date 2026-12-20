@@ -1,9 +1,11 @@
-import express from 'express';
+import { EventEmitter } from 'node:events';
+import express, { Request, Response } from 'express';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 import app from '../../app.js';
 import { errorHandler } from '../../middlewares/errorHandler.middleware.js';
 import { notFound } from '../../middlewares/notFound.middleware.js';
+import { createRateLimiter } from '../../middlewares/rateLimit.middleware.js';
 import { validate } from '../../middlewares/validate.middleware.js';
 import { aiService, AiService } from '../../modules/ai/ai.service.js';
 import { createChatController } from '../../modules/chat/chat.controller.js';
@@ -134,5 +136,72 @@ describe('POST /api/v1/chat', () => {
     const r502 = await request(testApp).post('/api/v1/chat').send(payload);
     expect(r502.status).toBe(502);
     expect(r502.body.message).toBe('AI provider request failed');
+  });
+
+  it('aborts only when res closes before response completion, not on normal completion', async () => {
+    let capturedSignal: AbortSignal | undefined;
+    const controller = createChatController({
+      generateCompletion: vi.fn(async (_input, options) => {
+        capturedSignal = options?.signal;
+        return {
+          provider: 'openai',
+          model: 'gpt-4.1',
+          content: 'Done',
+        };
+      }),
+    });
+
+    const req = new EventEmitter() as unknown as Request;
+    req.body = { model: 'gpt-4.1', messages: [{ role: 'user', content: 'Hi' }] };
+    const res = new EventEmitter() as unknown as Response & { writableEnded: boolean };
+    res.writableEnded = false;
+    res.status = vi.fn(() => res);
+    res.json = vi.fn(() => {
+      res.writableEnded = true;
+      return res;
+    });
+
+    await controller(req as never, res);
+    req.emit('close');
+    res.emit('close');
+    expect(capturedSignal?.aborted).toBe(false);
+
+    // Now simulate premature client disconnect before response finishes
+    let disconnectSignal: AbortSignal | undefined;
+    const slowController = createChatController({
+      generateCompletion: vi.fn(
+        (_input, options) =>
+          new Promise((_resolve, reject) => {
+            disconnectSignal = options?.signal;
+            options?.signal?.addEventListener('abort', () => reject(new Error('Aborted')));
+          })
+      ),
+    });
+
+    const res2 = new EventEmitter() as unknown as Response & { writableEnded: boolean };
+    res2.writableEnded = false;
+    res2.status = vi.fn(() => res2);
+    res2.json = vi.fn(() => res2);
+
+    const pending = slowController(req as never, res2);
+    res2.emit('close');
+    await expect(pending).rejects.toThrow('Aborted');
+    expect(disconnectSignal?.aborted).toBe(true);
+  });
+
+  it('isolates chatLimiter bucket from strictLimiter', async () => {
+    const isolatedApp = express();
+    const chatLim = createRateLimiter({ windowMs: 60_000, max: 2 });
+    const strictLim = createRateLimiter({ windowMs: 60_000, max: 1 });
+
+    isolatedApp.post('/chat', chatLim, (_req, res) => res.json({ ok: true }));
+    isolatedApp.post('/strict', strictLim, (_req, res) => res.json({ ok: true }));
+
+    expect((await request(isolatedApp).post('/strict')).status).toBe(200);
+    expect((await request(isolatedApp).post('/strict')).status).toBe(429);
+
+    expect((await request(isolatedApp).post('/chat')).status).toBe(200);
+    expect((await request(isolatedApp).post('/chat')).status).toBe(200);
+    expect((await request(isolatedApp).post('/chat')).status).toBe(429);
   });
 });

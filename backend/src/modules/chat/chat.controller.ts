@@ -17,7 +17,7 @@ export const createChatController = (
       }
     };
 
-    req.on('close', onClose);
+    res.on('close', onClose);
 
     try {
       const result = await service.generateCompletion(req.body, {
@@ -30,7 +30,7 @@ export const createChatController = (
         data: result,
       });
     } finally {
-      req.off('close', onClose);
+      res.off('close', onClose);
     }
   };
 };
