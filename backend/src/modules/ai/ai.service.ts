@@ -1,6 +1,6 @@
 import { ApiError } from '../../utils/ApiError.js';
-import { AiProvider, AiProviderRequestOptions } from './ai.provider.js';
-import { getModelConfig } from './ai.registry.js';
+import { AiProvider, AiProviderRequestOptions, AiStreamChunk } from './ai.provider.js';
+import { getModelConfig, RegisteredModelConfig } from './ai.registry.js';
 import { AiCompletionResponse, AiMessage, AiProviderName } from './ai.types.js';
 import { getProvider } from './providers/provider.factory.js';
 
@@ -24,13 +24,13 @@ export class AiService {
     this.resolveProvider = resolveProvider;
   }
 
-  public async generateCompletion(
-    input: GenerateChatCompletionInput,
-    options?: AiProviderRequestOptions
-  ): Promise<AiCompletionResponse> {
-    const modelConfig = getModelConfig(input.model);
+  private resolveModelAndProvider(modelId: string): {
+    modelConfig: RegisteredModelConfig;
+    provider: AiProvider;
+  } {
+    const modelConfig = getModelConfig(modelId);
     if (!modelConfig) {
-      throw new ApiError(400, `Unsupported AI model: ${input.model}`);
+      throw new ApiError(400, `Unsupported AI model: ${modelId}`);
     }
 
     if (!modelConfig.available) {
@@ -38,7 +38,18 @@ export class AiService {
       throw new ApiError(503, `${label} provider is not configured`);
     }
 
-    const provider = this.resolveProvider(modelConfig.provider);
+    return {
+      modelConfig,
+      provider: this.resolveProvider(modelConfig.provider),
+    };
+  }
+
+  public async generateCompletion(
+    input: GenerateChatCompletionInput,
+    options?: AiProviderRequestOptions
+  ): Promise<AiCompletionResponse> {
+    const { modelConfig, provider } = this.resolveModelAndProvider(input.model);
+
     return provider.generateCompletion(
       {
         provider: modelConfig.provider,
@@ -47,6 +58,26 @@ export class AiService {
         temperature: input.temperature,
         maxTokens: input.maxTokens,
       },
+      options
+    );
+  }
+
+  public async streamCompletion(
+    input: GenerateChatCompletionInput,
+    onChunk: (chunk: AiStreamChunk) => void,
+    options?: AiProviderRequestOptions
+  ): Promise<AiCompletionResponse> {
+    const { modelConfig, provider } = this.resolveModelAndProvider(input.model);
+
+    return provider.streamCompletion(
+      {
+        provider: modelConfig.provider,
+        model: modelConfig.id,
+        messages: input.messages,
+        temperature: input.temperature,
+        maxTokens: input.maxTokens,
+      },
+      onChunk,
       options
     );
   }

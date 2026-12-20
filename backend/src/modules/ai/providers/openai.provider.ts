@@ -1,10 +1,17 @@
 import OpenAI from 'openai';
 import { env } from '../../../config/env.config.js';
 import { ApiError } from '../../../utils/ApiError.js';
-import { AiProvider, AiProviderRequestOptions } from '../ai.provider.js';
+import { AiProvider, AiProviderRequestOptions, AiStreamChunk } from '../ai.provider.js';
 import { getModelConfig } from '../ai.registry.js';
 import { AiCompletionRequest, AiCompletionResponse } from '../ai.types.js';
 import { createProviderAbortContext, normalizeProviderError } from './provider.utils.js';
+
+export interface OpenAiStreamChunk {
+  choices: Array<{
+    delta?: { content?: string | null };
+    finish_reason?: string | null;
+  }>;
+}
 
 export interface OpenAiClientLike {
   chat: {
@@ -15,14 +22,18 @@ export interface OpenAiClientLike {
           messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
           temperature?: number;
           max_completion_tokens?: number;
+          stream?: boolean;
         },
         options?: { signal?: AbortSignal }
-      ) => Promise<{
-        choices: Array<{
-          message?: { content?: string | null };
-          finish_reason?: string | null;
-        }>;
-      }>;
+      ) => Promise<
+        | {
+            choices: Array<{
+              message?: { content?: string | null };
+              finish_reason?: string | null;
+            }>;
+          }
+        | AsyncIterable<OpenAiStreamChunk>
+      >;
     };
   };
 }
@@ -62,7 +73,7 @@ export class OpenAiProvider implements AiProvider {
     const abortContext = createProviderAbortContext(timeoutMs, options?.signal);
 
     try {
-      const response = await client.chat.completions.create(
+      const response = (await client.chat.completions.create(
         {
           model: modelConfig.providerModelId,
           messages: request.messages.map((m) => ({ role: m.role, content: m.content })),
@@ -70,7 +81,12 @@ export class OpenAiProvider implements AiProvider {
           ...(request.maxTokens !== undefined ? { max_completion_tokens: request.maxTokens } : {}),
         },
         { signal: abortContext.signal }
-      );
+      )) as {
+        choices: Array<{
+          message?: { content?: string | null };
+          finish_reason?: string | null;
+        }>;
+      };
 
       const firstChoice = response.choices[0];
       return {
@@ -86,7 +102,59 @@ export class OpenAiProvider implements AiProvider {
     }
   }
 
-  public async streamCompletion(): Promise<AiCompletionResponse> {
-    throw new ApiError(501, 'Streaming is not implemented yet');
+  public async streamCompletion(
+    request: AiCompletionRequest,
+    onChunk: (chunk: AiStreamChunk) => void,
+    options?: AiProviderRequestOptions
+  ): Promise<AiCompletionResponse> {
+    const modelConfig = getModelConfig(request.model);
+    if (!modelConfig || modelConfig.provider !== 'openai') {
+      throw new ApiError(400, `Unsupported OpenAI model: ${request.model}`);
+    }
+
+    const client = this.getClient();
+    const timeoutMs = options?.timeoutMs ?? env.AI_REQUEST_TIMEOUT_MS;
+    const abortContext = createProviderAbortContext(timeoutMs, options?.signal);
+
+    try {
+      const stream = (await client.chat.completions.create(
+        {
+          model: modelConfig.providerModelId,
+          messages: request.messages.map((m) => ({ role: m.role, content: m.content })),
+          ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
+          ...(request.maxTokens !== undefined ? { max_completion_tokens: request.maxTokens } : {}),
+          stream: true,
+        },
+        { signal: abortContext.signal }
+      )) as AsyncIterable<OpenAiStreamChunk>;
+
+      let fullContent = '';
+      let finishReason: string | undefined;
+
+      for await (const part of stream) {
+        const choice = part.choices[0];
+        const delta = choice?.delta?.content ?? '';
+        if (choice?.finish_reason) {
+          finishReason = choice.finish_reason;
+        }
+        if (delta) {
+          fullContent += delta;
+          onChunk({ content: delta, done: false });
+        }
+      }
+
+      onChunk({ content: '', done: true });
+
+      return {
+        provider: 'openai',
+        model: modelConfig.id,
+        content: fullContent,
+        finishReason,
+      };
+    } catch (error) {
+      throw normalizeProviderError(error, abortContext);
+    } finally {
+      abortContext.cleanup();
+    }
   }
 }

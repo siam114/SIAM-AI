@@ -209,4 +209,71 @@ describe('AI Providers (OpenAI & Gemini)', () => {
     expect(getProvider('openai')).toBe(getProviderForModel('gpt-4.1'));
     expect(getProvider('gemini')).toBe(getProviderForModel('gemini-2.5-pro'));
   });
+
+  it('streams chunks via OpenAiProvider and GeminiProvider', async () => {
+    async function* openAiStream() {
+      yield { choices: [{ delta: { content: 'Hello ' }, finish_reason: null }] };
+      yield { choices: [{ delta: { content: 'world' }, finish_reason: 'stop' }] };
+    }
+
+    const openai = new OpenAiProvider({
+      chat: { completions: { create: vi.fn().mockResolvedValue(openAiStream()) } },
+    });
+
+    const openAiChunks: Array<{ content: string; done: boolean }> = [];
+    const openAiResult = await openai.streamCompletion(
+      {
+        provider: 'openai',
+        model: 'gpt-4.1',
+        messages: [{ role: 'user', content: 'Hi' }],
+      },
+      (chunk) => openAiChunks.push(chunk)
+    );
+
+    expect(openAiChunks).toEqual([
+      { content: 'Hello ', done: false },
+      { content: 'world', done: false },
+      { content: '', done: true },
+    ]);
+    expect(openAiResult).toEqual({
+      provider: 'openai',
+      model: 'gpt-4.1',
+      content: 'Hello world',
+      finishReason: 'stop',
+    });
+
+    async function* geminiStream() {
+      yield { text: 'Hi ', candidates: [] };
+      yield { text: 'Siam', candidates: [{ finishReason: 'STOP' }] };
+    }
+
+    const gemini = new GeminiProvider({
+      models: {
+        generateContent: vi.fn(),
+        generateContentStream: vi.fn().mockResolvedValue(geminiStream()),
+      },
+    });
+
+    const geminiChunks: Array<{ content: string; done: boolean }> = [];
+    const geminiResult = await gemini.streamCompletion(
+      {
+        provider: 'gemini',
+        model: 'gemini-2.5-flash',
+        messages: [{ role: 'user', content: 'Hi' }],
+      },
+      (chunk) => geminiChunks.push(chunk)
+    );
+
+    expect(geminiChunks).toEqual([
+      { content: 'Hi ', done: false },
+      { content: 'Siam', done: false },
+      { content: '', done: true },
+    ]);
+    expect(geminiResult).toEqual({
+      provider: 'gemini',
+      model: 'gemini-2.5-flash',
+      content: 'Hi Siam',
+      finishReason: 'STOP',
+    });
+  });
 });
