@@ -77,6 +77,9 @@ const envSchema = z.object({
     }),
   LOG_LEVEL: z.enum(LOG_LEVEL_VALUES).optional(),
   DATABASE_URL: z.string().min(1).optional(),
+  OPENAI_API_KEY: z.string().min(1).optional(),
+  GEMINI_API_KEY: z.string().min(1).optional(),
+  AI_REQUEST_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(30_000),
 });
 
 export interface AppEnv {
@@ -86,6 +89,9 @@ export interface AppEnv {
   TRUST_PROXY: boolean | number | string;
   LOG_LEVEL: (typeof LOG_LEVEL_VALUES)[number];
   DATABASE_URL: string | undefined;
+  OPENAI_API_KEY: string | undefined;
+  GEMINI_API_KEY: string | undefined;
+  AI_REQUEST_TIMEOUT_MS: number;
 }
 
 /**
@@ -111,6 +117,9 @@ export const parseEnv = (rawEnv: Record<string, string | undefined>): AppEnv => 
     LOG_LEVEL:
       parsedEnv.data.LOG_LEVEL ?? (parsedEnv.data.NODE_ENV === 'development' ? 'debug' : 'info'),
     DATABASE_URL: parsedEnv.data.DATABASE_URL,
+    OPENAI_API_KEY: parsedEnv.data.OPENAI_API_KEY,
+    GEMINI_API_KEY: parsedEnv.data.GEMINI_API_KEY,
+    AI_REQUEST_TIMEOUT_MS: parsedEnv.data.AI_REQUEST_TIMEOUT_MS,
   };
 };
 

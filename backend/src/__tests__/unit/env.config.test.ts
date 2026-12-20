@@ -11,6 +11,9 @@ describe('env.config parseEnv', () => {
     expect(parsed.TRUST_PROXY).toBe(false);
     expect(parsed.LOG_LEVEL).toBe('debug');
     expect(parsed.DATABASE_URL).toBeUndefined();
+    expect(parsed.OPENAI_API_KEY).toBeUndefined();
+    expect(parsed.GEMINI_API_KEY).toBeUndefined();
+    expect(parsed.AI_REQUEST_TIMEOUT_MS).toBe(30_000);
   });
 
   it('parses valid production configuration with multiple CORS origins and proxy hops', () => {
@@ -43,6 +46,8 @@ describe('env.config parseEnv', () => {
     expect(() => parseEnv({ CORS_ORIGIN: ' , ' })).toThrow(/CORS_ORIGIN/);
     expect(() => parseEnv({ CORS_ORIGIN: 'not-a-url' })).toThrow(/CORS_ORIGIN/);
     expect(() => parseEnv({ LOG_LEVEL: 'verbose' })).toThrow(/LOG_LEVEL/);
+    expect(() => parseEnv({ AI_REQUEST_TIMEOUT_MS: '500' })).toThrow(/AI_REQUEST_TIMEOUT_MS/);
+    expect(() => parseEnv({ AI_REQUEST_TIMEOUT_MS: 'abc' })).toThrow(/AI_REQUEST_TIMEOUT_MS/);
   });
 
   it('does not expose secret values in validation error messages', () => {
