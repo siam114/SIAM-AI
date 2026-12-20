@@ -26,7 +26,7 @@ describe('AI Providers (OpenAI & Gemini)', () => {
         model: 'gpt-4.1',
         messages: [{ role: 'user', content: 'Hi' }],
         temperature: 0.5,
-        max_tokens: 200,
+        max_completion_tokens: 200,
       },
       { signal: expect.any(AbortSignal) }
     );
@@ -36,6 +36,15 @@ describe('AI Providers (OpenAI & Gemini)', () => {
       content: 'Hello from GPT',
       finishReason: 'stop',
     });
+
+    await provider.generateCompletion({
+      provider: 'openai',
+      model: 'gpt-4o',
+      messages: [{ role: 'user', content: 'No limit' }],
+    });
+    const secondCallBody = createMock.mock.calls[1][0];
+    expect('max_completion_tokens' in secondCallBody).toBe(false);
+    expect('max_tokens' in secondCallBody).toBe(false);
   });
 
   it('completes a request via GeminiProvider and maps system/user/assistant roles', async () => {

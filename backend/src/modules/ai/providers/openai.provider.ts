@@ -14,7 +14,7 @@ export interface OpenAiClientLike {
           model: string;
           messages: Array<{ role: 'system' | 'user' | 'assistant'; content: string }>;
           temperature?: number;
-          max_tokens?: number;
+          max_completion_tokens?: number;
         },
         options?: { signal?: AbortSignal }
       ) => Promise<{
@@ -67,7 +67,7 @@ export class OpenAiProvider implements AiProvider {
           model: modelConfig.providerModelId,
           messages: request.messages.map((m) => ({ role: m.role, content: m.content })),
           ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
-          ...(request.maxTokens !== undefined ? { max_tokens: request.maxTokens } : {}),
+          ...(request.maxTokens !== undefined ? { max_completion_tokens: request.maxTokens } : {}),
         },
         { signal: abortContext.signal }
       );
