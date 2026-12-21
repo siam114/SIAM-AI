@@ -1,14 +1,21 @@
 'use client';
 
-import { ArrowUp, Mic, Paperclip } from 'lucide-react';
+import { ArrowUp, Mic, Paperclip, Square } from 'lucide-react';
 import { FormEvent, KeyboardEvent, useState } from 'react';
 
 interface MessageComposerProps {
   disabled?: boolean;
+  isGenerating?: boolean;
   onSend: (content: string) => void;
+  onStop?: () => void;
 }
 
-export function MessageComposer({ disabled = false, onSend }: MessageComposerProps) {
+export function MessageComposer({
+  disabled = false,
+  isGenerating = false,
+  onSend,
+  onStop,
+}: MessageComposerProps) {
   const [value, setValue] = useState('');
   const canSend = value.trim().length > 0 && !disabled;
 
@@ -70,14 +77,26 @@ export function MessageComposer({ disabled = false, onSend }: MessageComposerPro
               <span className="hidden text-[11px] text-muted-foreground sm:inline">
                 Enter to send · Shift + Enter for new line
               </span>
-              <button
-                type="submit"
-                disabled={!canSend}
-                aria-label="Send message"
-                className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
-              >
-                <ArrowUp className="h-4 w-4" aria-hidden="true" />
-              </button>
+              {isGenerating && onStop ? (
+                <button
+                  type="button"
+                  onClick={onStop}
+                  aria-label="Stop generation"
+                  title="Stop generation"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-accent text-foreground transition-colors hover:bg-destructive/20 hover:text-destructive"
+                >
+                  <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                </button>
+              ) : (
+                <button
+                  type="submit"
+                  disabled={!canSend}
+                  aria-label="Send message"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40"
+                >
+                  <ArrowUp className="h-4 w-4" aria-hidden="true" />
+                </button>
+              )}
             </div>
           </div>
         </div>

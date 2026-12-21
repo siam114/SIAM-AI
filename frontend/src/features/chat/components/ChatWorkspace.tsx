@@ -19,6 +19,7 @@ export function ChatWorkspace() {
     error,
     setSelectedModelId,
     clearError,
+    cancelActiveRequest,
     sendMessage,
   } = useChatStore();
 
@@ -59,7 +60,12 @@ export function ChatWorkspace() {
         </div>
       )}
 
-      <MessageComposer disabled={isThinking} onSend={sendMessage} />
+      <MessageComposer
+        disabled={isThinking}
+        isGenerating={isThinking}
+        onSend={sendMessage}
+        onStop={cancelActiveRequest}
+      />
     </div>
   );
 }

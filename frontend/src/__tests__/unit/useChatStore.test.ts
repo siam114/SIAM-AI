@@ -8,7 +8,7 @@ describe('useChatStore', () => {
   beforeEach(() => {
     useChatStore.getState().clearMessages();
     useChatStore.getState().setSelectedModelId('gpt-4.1');
-    useAIPreferencesStore.setState({ temperature: 0.7 });
+    useAIPreferencesStore.setState({ temperature: 0.7, streamingEnabled: false });
   });
 
   it('appends user message immediately, transitions thinking -> responding, and appends assistant reply', async () => {
@@ -91,5 +91,73 @@ describe('useChatStore', () => {
     expect(useChatStore.getState().isThinking).toBe(false);
     expect(useChatStore.getState().coreState).toBe('idle');
     expect(useChatStore.getState().error).toBeNull();
+  });
+});
+
+describe('useChatStore streaming', () => {
+  beforeEach(() => {
+    useChatStore.getState().clearMessages();
+    useChatStore.getState().setSelectedModelId('gpt-4.1');
+    useAIPreferencesStore.setState({ temperature: 0.7, streamingEnabled: true });
+  });
+
+  it('creates one assistant placeholder and appends chunks incrementally', async () => {
+    vi.spyOn(chatService, 'streamChatCompletion').mockImplementationOnce(
+      async (_payload, callbacks) => {
+        callbacks.onStart?.({ model: 'gpt-4.1' });
+        callbacks.onChunk?.('Hello ');
+        callbacks.onChunk?.('SIAM!');
+        callbacks.onDone?.({ finishReason: 'stop' });
+      }
+    );
+
+    await useChatStore.getState().sendMessage('Stream test');
+
+    const { messages, isThinking, coreState, error } = useChatStore.getState();
+    expect(messages).toHaveLength(2);
+    expect(messages[0].role).toBe('user');
+    expect(messages[1].role).toBe('assistant');
+    expect(messages[1].content).toBe('Hello SIAM!');
+    expect(isThinking).toBe(false);
+    expect(coreState).toBe('responding');
+    expect(error).toBeNull();
+  });
+
+  it('removes empty assistant placeholder if stream fails before any chunks', async () => {
+    vi.spyOn(chatService, 'streamChatCompletion').mockRejectedValueOnce(
+      new ApiClientError('Stream failed', { statusCode: 500 })
+    );
+
+    await useChatStore.getState().sendMessage('Fail stream');
+
+    const { messages, isThinking, coreState, error } = useChatStore.getState();
+    expect(messages).toHaveLength(1);
+    expect(isThinking).toBe(false);
+    expect(coreState).toBe('idle');
+    expect(error).toBe('Stream failed');
+  });
+
+  it('preserves partial assistant content when stream is cancelled', async () => {
+    vi.spyOn(chatService, 'streamChatCompletion').mockImplementationOnce(
+      async (_payload, callbacks, signal) => {
+        callbacks.onChunk?.('Partial ');
+        await new Promise((_resolve, reject) => {
+          signal?.addEventListener('abort', () => {
+            reject(new ApiClientError('Request was cancelled.', { isCancelled: true }));
+          });
+        });
+      }
+    );
+
+    const pending = useChatStore.getState().sendMessage('Cancel stream');
+    useChatStore.getState().cancelActiveRequest();
+    await pending;
+
+    const { messages, isThinking, coreState, error } = useChatStore.getState();
+    expect(messages).toHaveLength(2);
+    expect(messages[1].content).toBe('Partial ');
+    expect(isThinking).toBe(false);
+    expect(coreState).toBe('idle');
+    expect(error).toBeNull();
   });
 });
