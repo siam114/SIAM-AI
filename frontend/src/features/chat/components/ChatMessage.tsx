@@ -4,12 +4,22 @@ import { UserMessage } from './UserMessage';
 
 interface ChatMessageProps {
   message: ChatMessageType;
+  isThinking?: boolean;
+  onRegenerate?: (messageId: string) => void;
+  onEditAndResend?: (messageId: string, newContent: string) => void;
 }
 
-export function ChatMessage({ message }: ChatMessageProps) {
+export function ChatMessage({
+  message,
+  isThinking,
+  onRegenerate,
+  onEditAndResend,
+}: ChatMessageProps) {
   if (message.role === 'user') {
-    return <UserMessage message={message} />;
+    return (
+      <UserMessage message={message} isThinking={isThinking} onEditAndResend={onEditAndResend} />
+    );
   }
 
-  return <AssistantMessage message={message} />;
+  return <AssistantMessage message={message} isThinking={isThinking} onRegenerate={onRegenerate} />;
 }

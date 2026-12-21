@@ -17,6 +17,9 @@ interface ChatState {
   clearError: () => void;
   cancelActiveRequest: () => void;
   sendMessage: (content: string) => Promise<void>;
+  regenerateResponse: (assistantMessageId: string) => Promise<void>;
+  retryLastRequest: () => Promise<void>;
+  editAndResendMessage: (userMessageId: string, newContent: string) => Promise<void>;
   clearMessages: () => void;
 }
 
@@ -37,63 +40,46 @@ const clearTimersAndRequests = () => {
 const removeEmptyPlaceholder = (messages: ChatMessage[], assistantId: string): ChatMessage[] =>
   messages.filter((m) => !(m.id === assistantId && m.content.length === 0));
 
-export const useChatStore = create<ChatState>((set, get) => ({
-  messages: [],
-  selectedModelId: MOCK_MODELS[0].id,
-  isThinking: false,
-  coreState: 'idle',
-  error: null,
-  setSelectedModelId: (modelId) => set({ selectedModelId: modelId }),
-  clearError: () => set({ error: null }),
-  cancelActiveRequest: () => {
-    if (activeAbortController) {
-      activeAbortController.abort();
-      activeAbortController = null;
-    }
-    set((state) => ({
-      messages: state.messages.filter((m) => !(m.role === 'assistant' && m.content.length === 0)),
-      isThinking: false,
-      coreState: 'idle',
-    }));
-  },
-  sendMessage: async (content) => {
-    const trimmed = content.trim();
-    if (!trimmed || get().isThinking) {
+const checkModelAvailability = (
+  modelId: string,
+  set: (partial: Partial<ChatState>) => void
+): boolean => {
+  const modelsState = useModelsStore.getState();
+  if (modelsState.status === 'idle' || modelsState.status === 'loading') {
+    set({
+      error: 'AI model availability is still loading. Please wait a moment and try again.',
+    });
+    return false;
+  }
+  if (modelsState.status === 'error') {
+    set({
+      error: 'Unable to verify AI model availability. Please retry loading models.',
+    });
+    return false;
+  }
+  if (!modelsState.isModelAvailable(modelId)) {
+    set({
+      error: 'Selected AI model is currently unavailable. Please choose an available model.',
+    });
+    return false;
+  }
+  return true;
+};
+
+export const useChatStore = create<ChatState>((set, get) => {
+  const runCompletion = async (
+    baseMessages: ChatMessage[],
+    existingAssistantId?: string
+  ): Promise<void> => {
+    const selectedModel = MOCK_MODELS.find((m) => m.id === get().selectedModelId) ?? MOCK_MODELS[0];
+    if (!checkModelAvailability(selectedModel.id, set)) {
       return;
     }
 
     clearTimersAndRequests();
 
-    const now = Date.now();
-    const userMessage: ChatMessage = {
-      id: `user-${now}`,
-      role: 'user',
-      content: trimmed,
-      timestamp: new Date(now).toISOString(),
-    };
-
-    const selectedModel = MOCK_MODELS.find((m) => m.id === get().selectedModelId) ?? MOCK_MODELS[0];
-    const modelsState = useModelsStore.getState();
-    if (modelsState.status === 'idle' || modelsState.status === 'loading') {
-      set({
-        error: 'AI model availability is still loading. Please wait a moment and try again.',
-      });
-      return;
-    }
-    if (modelsState.status === 'error') {
-      set({
-        error: 'Unable to verify AI model availability. Please retry loading models.',
-      });
-      return;
-    }
-    if (!modelsState.isModelAvailable(selectedModel.id)) {
-      set({
-        error: 'Selected AI model is currently unavailable. Please choose an available model.',
-      });
-      return;
-    }
     const { temperature, streamingEnabled } = useAIPreferencesStore.getState();
-    const conversationHistory = [...get().messages, userMessage].map((m) => ({
+    const conversationHistory = baseMessages.map((m) => ({
       role: m.role,
       content: m.content,
     }));
@@ -102,12 +88,12 @@ export const useChatStore = create<ChatState>((set, get) => ({
     activeAbortController = controller;
 
     if (!streamingEnabled) {
-      set((state) => ({
-        messages: [...state.messages, userMessage],
+      set({
+        messages: baseMessages,
         isThinking: true,
         coreState: 'thinking',
         error: null,
-      }));
+      });
 
       try {
         const result = await sendChatCompletion(
@@ -124,7 +110,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
         }
 
         const assistantMessage: ChatMessage = {
-          id: `assistant-${Date.now()}`,
+          id: existingAssistantId ?? `assistant-${Date.now()}`,
           role: 'assistant',
           content: result.content,
           timestamp: new Date().toISOString(),
@@ -158,21 +144,21 @@ export const useChatStore = create<ChatState>((set, get) => ({
       return;
     }
 
-    const assistantId = `assistant-${now + 1}`;
+    const assistantId = existingAssistantId ?? `assistant-${Date.now() + 1}`;
     const placeholderMessage: ChatMessage = {
       id: assistantId,
       role: 'assistant',
       content: '',
-      timestamp: new Date(now).toISOString(),
+      timestamp: new Date().toISOString(),
       modelName: selectedModel.name,
     };
 
-    set((state) => ({
-      messages: [...state.messages, userMessage, placeholderMessage],
+    set({
+      messages: [...baseMessages, placeholderMessage],
       isThinking: true,
       coreState: 'thinking',
       error: null,
-    }));
+    });
 
     try {
       await streamChatCompletion(
@@ -182,15 +168,18 @@ export const useChatStore = create<ChatState>((set, get) => ({
           temperature,
         },
         {
-          onChunk: (chunk) => {
+          onChunk: (chunkText) => {
             set((state) => ({
               messages: state.messages.map((m) =>
-                m.id === assistantId ? { ...m, content: m.content + chunk } : m
+                m.id === assistantId ? { ...m, content: m.content + chunkText } : m
               ),
               coreState: 'responding',
             }));
           },
           onDone: () => {
+            if (activeAbortController === controller) {
+              activeAbortController = null;
+            }
             set({
               isThinking: false,
               coreState: 'responding',
@@ -207,13 +196,15 @@ export const useChatStore = create<ChatState>((set, get) => ({
       if (activeAbortController === controller) {
         activeAbortController = null;
       }
+      if (get().isThinking) {
+        set({ isThinking: false, coreState: 'responding' });
+      }
     } catch (err) {
       if (activeAbortController === controller) {
         activeAbortController = null;
       }
       const isCancelled = err instanceof ApiClientError && err.isCancelled;
-      const errorMessage =
-        err instanceof Error ? err.message : 'Unable to complete streaming request.';
+      const errorMessage = err instanceof Error ? err.message : 'Unable to complete chat request.';
 
       set((state) => ({
         messages: removeEmptyPlaceholder(state.messages, assistantId),
@@ -222,9 +213,110 @@ export const useChatStore = create<ChatState>((set, get) => ({
         error: isCancelled ? null : errorMessage,
       }));
     }
-  },
-  clearMessages: () => {
-    clearTimersAndRequests();
-    set({ messages: [], isThinking: false, coreState: 'idle', error: null });
-  },
-}));
+  };
+
+  return {
+    messages: [],
+    selectedModelId: MOCK_MODELS[0].id,
+    isThinking: false,
+    coreState: 'idle',
+    error: null,
+    setSelectedModelId: (modelId) => set({ selectedModelId: modelId }),
+    clearError: () => set({ error: null }),
+    cancelActiveRequest: () => {
+      if (activeAbortController) {
+        activeAbortController.abort();
+        activeAbortController = null;
+      }
+      set((state) => ({
+        messages: state.messages.filter((m) => !(m.role === 'assistant' && m.content.length === 0)),
+        isThinking: false,
+        coreState: 'idle',
+      }));
+    },
+    sendMessage: async (content) => {
+      const trimmed = content.trim();
+      if (!trimmed || get().isThinking) {
+        return;
+      }
+
+      const now = Date.now();
+      const userMessage: ChatMessage = {
+        id: `user-${now}`,
+        role: 'user',
+        content: trimmed,
+        timestamp: new Date(now).toISOString(),
+      };
+
+      await runCompletion([...get().messages, userMessage]);
+    },
+    regenerateResponse: async (assistantMessageId) => {
+      if (get().isThinking) {
+        return;
+      }
+
+      const { messages } = get();
+      const targetIndex = messages.findIndex(
+        (m) => m.id === assistantMessageId && m.role === 'assistant'
+      );
+      if (targetIndex === -1) {
+        return;
+      }
+
+      const baseMessages = messages.slice(0, targetIndex);
+      if (!baseMessages.some((m) => m.role === 'user')) {
+        return;
+      }
+
+      await runCompletion(baseMessages, assistantMessageId);
+    },
+    retryLastRequest: async () => {
+      if (get().isThinking) {
+        return;
+      }
+
+      const { messages } = get();
+      let lastUserIndex = -1;
+      for (let i = messages.length - 1; i >= 0; i -= 1) {
+        if (messages[i].role === 'user') {
+          lastUserIndex = i;
+          break;
+        }
+      }
+
+      if (lastUserIndex === -1) {
+        return;
+      }
+
+      const baseMessages = messages.slice(0, lastUserIndex + 1);
+      await runCompletion(baseMessages);
+    },
+    editAndResendMessage: async (userMessageId, newContent) => {
+      const trimmed = newContent.trim();
+      if (!trimmed || get().isThinking) {
+        return;
+      }
+
+      const { messages } = get();
+      const targetIndex = messages.findIndex((m) => m.id === userMessageId && m.role === 'user');
+      if (targetIndex === -1) {
+        return;
+      }
+
+      const updatedMessages = messages
+        .slice(0, targetIndex + 1)
+        .map((m, idx) => (idx === targetIndex ? { ...m, content: trimmed } : m));
+
+      await runCompletion(updatedMessages);
+    },
+    clearMessages: () => {
+      clearTimersAndRequests();
+      set({
+        messages: [],
+        isThinking: false,
+        coreState: 'idle',
+        error: null,
+      });
+    },
+  };
+});

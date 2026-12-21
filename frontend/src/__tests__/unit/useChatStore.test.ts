@@ -285,4 +285,85 @@ describe('useChatStore streaming', () => {
     expect(coreState).toBe('idle');
     expect(error).toBeNull();
   });
+
+  it('regenerates assistant response without duplicating user message', async () => {
+    useChatStore.setState({
+      messages: [
+        { id: 'user-1', role: 'user', content: 'Hi', timestamp: '2026-12-21T00:00:00Z' },
+        {
+          id: 'assistant-1',
+          role: 'assistant',
+          content: 'Old reply',
+          timestamp: '2026-12-21T00:00:01Z',
+        },
+      ],
+    });
+
+    vi.spyOn(chatService, 'streamChatCompletion').mockImplementationOnce(
+      async (_payload, callbacks) => {
+        callbacks.onChunk?.('New reply');
+        callbacks.onDone?.({ finishReason: 'stop' });
+      }
+    );
+
+    await useChatStore.getState().regenerateResponse('assistant-1');
+
+    const { messages } = useChatStore.getState();
+    expect(messages).toHaveLength(2);
+    expect(messages[0].content).toBe('Hi');
+    expect(messages[1].content).toBe('New reply');
+  });
+
+  it('retries last request without duplicating user message', async () => {
+    useChatStore.setState({
+      messages: [
+        { id: 'user-1', role: 'user', content: 'Retry me', timestamp: '2026-12-21T00:00:00Z' },
+      ],
+      error: 'Previous error',
+    });
+
+    vi.spyOn(chatService, 'streamChatCompletion').mockImplementationOnce(
+      async (_payload, callbacks) => {
+        callbacks.onChunk?.('Recovered');
+        callbacks.onDone?.({ finishReason: 'stop' });
+      }
+    );
+
+    await useChatStore.getState().retryLastRequest();
+
+    const { messages, error } = useChatStore.getState();
+    expect(messages).toHaveLength(2);
+    expect(messages[0].content).toBe('Retry me');
+    expect(messages[1].content).toBe('Recovered');
+    expect(error).toBeNull();
+  });
+
+  it('edits user message, removes obsolete messages, and resends', async () => {
+    useChatStore.setState({
+      messages: [
+        { id: 'user-1', role: 'user', content: 'First', timestamp: '2026-12-21T00:00:00Z' },
+        {
+          id: 'assistant-1',
+          role: 'assistant',
+          content: 'Old 1',
+          timestamp: '2026-12-21T00:00:01Z',
+        },
+        { id: 'user-2', role: 'user', content: 'Second', timestamp: '2026-12-21T00:00:02Z' },
+      ],
+    });
+
+    vi.spyOn(chatService, 'streamChatCompletion').mockImplementationOnce(
+      async (_payload, callbacks) => {
+        callbacks.onChunk?.('Updated reply');
+        callbacks.onDone?.({ finishReason: 'stop' });
+      }
+    );
+
+    await useChatStore.getState().editAndResendMessage('user-1', 'Edited first');
+
+    const { messages } = useChatStore.getState();
+    expect(messages).toHaveLength(2);
+    expect(messages[0].content).toBe('Edited first');
+    expect(messages[1].content).toBe('Updated reply');
+  });
 });
