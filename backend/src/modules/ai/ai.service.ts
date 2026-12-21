@@ -64,7 +64,7 @@ export class AiService {
 
   public async streamCompletion(
     input: GenerateChatCompletionInput,
-    onChunk: (chunk: AiStreamChunk) => void,
+    onChunk: (chunk: AiStreamChunk) => void | Promise<void>,
     options?: AiProviderRequestOptions
   ): Promise<AiCompletionResponse> {
     const { modelConfig, provider } = this.resolveModelAndProvider(input.model);

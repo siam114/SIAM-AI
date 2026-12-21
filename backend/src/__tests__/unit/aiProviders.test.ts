@@ -276,4 +276,33 @@ describe('AI Providers (OpenAI & Gemini)', () => {
       finishReason: 'STOP',
     });
   });
+
+  it('enforces timeout during streaming', async () => {
+    const slowOpenAi = new OpenAiProvider({
+      chat: {
+        completions: {
+          create: (_body, opts) =>
+            new Promise((_resolve, reject) => {
+              opts?.signal?.addEventListener('abort', () => {
+                const err = new Error('Aborted');
+                err.name = 'AbortError';
+                reject(err);
+              });
+            }),
+        },
+      },
+    });
+
+    await expect(
+      slowOpenAi.streamCompletion(
+        {
+          provider: 'openai',
+          model: 'gpt-4.1',
+          messages: [{ role: 'user', content: 'Hi' }],
+        },
+        vi.fn(),
+        { timeoutMs: 15 }
+      )
+    ).rejects.toMatchObject({ statusCode: 504, message: 'AI provider request timed out' });
+  });
 });

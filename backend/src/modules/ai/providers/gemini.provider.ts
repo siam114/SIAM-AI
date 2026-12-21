@@ -117,7 +117,7 @@ export class GeminiProvider implements AiProvider {
 
   public async streamCompletion(
     request: AiCompletionRequest,
-    onChunk: (chunk: AiStreamChunk) => void,
+    onChunk: (chunk: AiStreamChunk) => void | Promise<void>,
     options?: AiProviderRequestOptions
   ): Promise<AiCompletionResponse> {
     const modelConfig = getModelConfig(request.model);
@@ -152,11 +152,11 @@ export class GeminiProvider implements AiProvider {
         }
         if (text) {
           fullContent += text;
-          onChunk({ content: text, done: false });
+          await onChunk({ content: text, done: false });
         }
       }
 
-      onChunk({ content: '', done: true });
+      await onChunk({ content: '', done: true });
 
       return {
         provider: 'gemini',

@@ -22,7 +22,7 @@ export interface AiProvider {
   ): Promise<AiCompletionResponse>;
   streamCompletion(
     request: AiCompletionRequest,
-    onChunk: (chunk: AiStreamChunk) => void,
+    onChunk: (chunk: AiStreamChunk) => void | Promise<void>,
     options?: AiProviderRequestOptions
   ): Promise<AiCompletionResponse>;
 }

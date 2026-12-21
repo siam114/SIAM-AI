@@ -120,6 +120,7 @@ describe('POST /api/v1/chat/stream (SSE)', () => {
     });
 
     const pending = controller(req as never, res);
+    await Promise.resolve();
     res.emit('close');
     await pending;
 
@@ -127,5 +128,43 @@ describe('POST /api/v1/chat/stream (SSE)', () => {
     expect(written.join('')).toContain('event: start\n');
     expect(written.join('')).not.toContain('event: done\n');
     expect(written.join('')).not.toContain('event: error\n');
+  });
+
+  it('waits for drain when res.write returns false (backpressure)', async () => {
+    let chunkResolved = false;
+    const controller = createChatStreamController({
+      streamCompletion: vi.fn(async (_input, onChunk) => {
+        await onChunk({ content: 'First', done: false });
+        chunkResolved = true;
+        return {
+          provider: 'openai',
+          model: 'gpt-4.1',
+          content: 'First',
+          finishReason: 'stop',
+        };
+      }),
+    });
+
+    const req = new EventEmitter() as unknown as Request;
+    req.body = { model: 'gpt-4.1', messages: [{ role: 'user', content: 'Hi' }] };
+    const res = new EventEmitter() as unknown as Response & { writableEnded: boolean };
+    res.writableEnded = false;
+    res.status = vi.fn(() => res);
+    res.setHeader = vi.fn(() => res);
+    res.flushHeaders = vi.fn();
+    res.write = vi.fn((chunk: string) => !chunk.includes('event: chunk'));
+    res.end = vi.fn(() => {
+      res.writableEnded = true;
+      return res;
+    });
+
+    const pending = controller(req as never, res);
+    await new Promise((r) => setTimeout(r, 15));
+    expect(chunkResolved).toBe(false);
+
+    res.emit('drain');
+    await pending;
+    expect(chunkResolved).toBe(true);
+    expect(res.writableEnded).toBe(true);
   });
 });

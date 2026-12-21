@@ -36,11 +36,44 @@ export const createChatController = (
   };
 };
 
-const writeSseEvent = (res: Response, event: string, data: unknown): void => {
-  if (res.writableEnded || res.destroyed) {
+const writeSseEvent = async (
+  res: Response,
+  event: string,
+  data: unknown,
+  signal: AbortSignal
+): Promise<void> => {
+  if (signal.aborted || res.writableEnded || res.destroyed) {
     return;
   }
-  res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+
+  const canContinue = res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+  if (canContinue || signal.aborted || res.writableEnded || res.destroyed) {
+    return;
+  }
+
+  await new Promise<void>((resolve) => {
+    const cleanup = (): void => {
+      res.off('drain', onDrain);
+      res.off('close', onClose);
+      signal.removeEventListener('abort', onAbort);
+    };
+    const onDrain = (): void => {
+      cleanup();
+      resolve();
+    };
+    const onClose = (): void => {
+      cleanup();
+      resolve();
+    };
+    const onAbort = (): void => {
+      cleanup();
+      resolve();
+    };
+
+    res.once('drain', onDrain);
+    res.once('close', onClose);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
 };
 
 export const createChatStreamController = (
@@ -69,27 +102,32 @@ export const createChatStreamController = (
       res.flushHeaders();
     }
 
-    writeSseEvent(res, 'start', { model: req.body.model });
+    await writeSseEvent(res, 'start', { model: req.body.model }, abortController.signal);
 
     try {
       const result = await service.streamCompletion(
         req.body,
-        (chunk) => {
+        async (chunk) => {
           if (!chunk.done && chunk.content) {
-            writeSseEvent(res, 'chunk', { content: chunk.content });
+            await writeSseEvent(res, 'chunk', { content: chunk.content }, abortController.signal);
           }
         },
         { signal: abortController.signal }
       );
 
-      if (!abortController.signal.aborted) {
-        writeSseEvent(res, 'done', { finishReason: result.finishReason });
+      if (!abortController.signal.aborted && !res.writableEnded) {
+        await writeSseEvent(
+          res,
+          'done',
+          { finishReason: result.finishReason },
+          abortController.signal
+        );
       }
     } catch (error) {
-      if (!abortController.signal.aborted) {
+      if (!abortController.signal.aborted && !res.writableEnded) {
         const safeMessage =
           error instanceof ApiError ? error.message : 'AI provider temporarily unavailable';
-        writeSseEvent(res, 'error', { message: safeMessage });
+        await writeSseEvent(res, 'error', { message: safeMessage }, abortController.signal);
       }
     } finally {
       res.off('close', onClose);
