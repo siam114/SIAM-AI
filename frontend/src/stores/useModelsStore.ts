@@ -1,8 +1,11 @@
 import { create } from 'zustand';
 import { AiModelInfo, fetchAiModels } from '@/services/ai.service';
 
+export type ModelsLoadStatus = 'idle' | 'loading' | 'success' | 'error';
+
 interface ModelsState {
   models: AiModelInfo[];
+  status: ModelsLoadStatus;
   isLoading: boolean;
   hasLoaded: boolean;
   error: string | null;
@@ -13,20 +16,23 @@ interface ModelsState {
 
 export const useModelsStore = create<ModelsState>((set, get) => ({
   models: [],
+  status: 'idle',
   isLoading: false,
   hasLoaded: false,
   error: null,
   loadModels: async (force = false) => {
-    if (get().isLoading || (get().hasLoaded && !force)) {
+    const { status } = get();
+    if (status === 'loading' || (status === 'success' && !force)) {
       return;
     }
 
-    set({ isLoading: true, error: null });
+    set({ status: 'loading', isLoading: true, error: null });
 
     try {
       const models = await fetchAiModels();
       set({
         models,
+        status: 'success',
         isLoading: false,
         hasLoaded: true,
         error: null,
@@ -34,7 +40,9 @@ export const useModelsStore = create<ModelsState>((set, get) => ({
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unable to load AI models.';
       set({
+        status: 'error',
         isLoading: false,
+        hasLoaded: false,
         error: message,
       });
     }

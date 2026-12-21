@@ -10,6 +10,21 @@ describe('useChatStore', () => {
     useChatStore.getState().clearMessages();
     useChatStore.getState().setSelectedModelId('gpt-4.1');
     useAIPreferencesStore.setState({ temperature: 0.7, streamingEnabled: false });
+    useModelsStore.setState({
+      models: [
+        {
+          id: 'gpt-4.1',
+          provider: 'openai',
+          displayName: 'GPT-4.1',
+          capabilities: { chat: true, streaming: true },
+          available: true,
+        },
+      ],
+      status: 'success',
+      isLoading: false,
+      hasLoaded: true,
+      error: null,
+    });
   });
 
   it('appends user message immediately, transitions thinking -> responding, and appends assistant reply', async () => {
@@ -105,6 +120,7 @@ describe('useChatStore', () => {
           available: false,
         },
       ],
+      status: 'success',
       hasLoaded: true,
     });
 
@@ -118,8 +134,73 @@ describe('useChatStore', () => {
     expect(useChatStore.getState().error).toBe(
       'Selected AI model is currently unavailable. Please choose an available model.'
     );
+  });
 
-    useModelsStore.setState({ models: [], hasLoaded: false });
+  it('blocks chat request before model availability is loaded (idle)', async () => {
+    useModelsStore.setState({ models: [], status: 'idle', hasLoaded: false });
+
+    const streamSpy = vi.spyOn(chatService, 'streamChatCompletion');
+    await useChatStore.getState().sendMessage('Idle block');
+
+    expect(streamSpy).not.toHaveBeenCalled();
+    expect(useChatStore.getState().error).toBe(
+      'AI model availability is still loading. Please wait a moment and try again.'
+    );
+  });
+
+  it('blocks chat request while model availability is loading', async () => {
+    useModelsStore.setState({ models: [], status: 'loading', isLoading: true, hasLoaded: false });
+
+    const streamSpy = vi.spyOn(chatService, 'streamChatCompletion');
+    await useChatStore.getState().sendMessage('Loading block');
+
+    expect(streamSpy).not.toHaveBeenCalled();
+    expect(useChatStore.getState().error).toBe(
+      'AI model availability is still loading. Please wait a moment and try again.'
+    );
+  });
+
+  it('blocks chat request when model availability loading failed', async () => {
+    useModelsStore.setState({
+      models: [],
+      status: 'error',
+      isLoading: false,
+      hasLoaded: false,
+      error: 'Network error',
+    });
+
+    const sendSpy = vi.spyOn(chatService, 'sendChatCompletion');
+    useAIPreferencesStore.setState({ streamingEnabled: false });
+    await useChatStore.getState().sendMessage('Error block');
+
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(useChatStore.getState().error).toBe(
+      'Unable to verify AI model availability. Please retry loading models.'
+    );
+  });
+
+  it('blocks chat request for an unknown model not in loaded list', async () => {
+    useModelsStore.setState({
+      models: [
+        {
+          id: 'gpt-4o',
+          provider: 'openai',
+          displayName: 'GPT-4o',
+          capabilities: { chat: true, streaming: true },
+          available: true,
+        },
+      ],
+      status: 'success',
+      hasLoaded: true,
+    });
+
+    const streamSpy = vi.spyOn(chatService, 'streamChatCompletion');
+    await useChatStore.getState().sendMessage('Unknown model');
+
+    expect(streamSpy).not.toHaveBeenCalled();
+    expect(useChatStore.getState().error).toBe(
+      'Selected AI model is currently unavailable. Please choose an available model.'
+    );
   });
 });
 
@@ -128,6 +209,21 @@ describe('useChatStore streaming', () => {
     useChatStore.getState().clearMessages();
     useChatStore.getState().setSelectedModelId('gpt-4.1');
     useAIPreferencesStore.setState({ temperature: 0.7, streamingEnabled: true });
+    useModelsStore.setState({
+      models: [
+        {
+          id: 'gpt-4.1',
+          provider: 'openai',
+          displayName: 'GPT-4.1',
+          capabilities: { chat: true, streaming: true },
+          available: true,
+        },
+      ],
+      status: 'success',
+      isLoading: false,
+      hasLoaded: true,
+      error: null,
+    });
   });
 
   it('creates one assistant placeholder and appends chunks incrementally', async () => {

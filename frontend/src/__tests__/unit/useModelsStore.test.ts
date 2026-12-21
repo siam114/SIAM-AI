@@ -6,6 +6,7 @@ describe('useModelsStore', () => {
   beforeEach(() => {
     useModelsStore.setState({
       models: [],
+      status: 'idle',
       isLoading: false,
       hasLoaded: false,
       error: null,
@@ -53,9 +54,25 @@ describe('useModelsStore', () => {
 
     await useModelsStore.getState().loadModels();
 
+    expect(useModelsStore.getState().status).toBe('error');
     expect(useModelsStore.getState().isLoading).toBe(false);
     expect(useModelsStore.getState().hasLoaded).toBe(false);
     expect(useModelsStore.getState().error).toBe('Network error');
+
+    // Retry after failure succeeds
+    vi.spyOn(aiService, 'fetchAiModels').mockResolvedValueOnce([
+      {
+        id: 'gpt-4.1',
+        provider: 'openai',
+        displayName: 'GPT-4.1',
+        capabilities: { chat: true, streaming: true },
+        available: true,
+      },
+    ]);
+    await useModelsStore.getState().loadModels();
+    expect(useModelsStore.getState().status).toBe('success');
+    expect(useModelsStore.getState().hasLoaded).toBe(true);
+    expect(useModelsStore.getState().error).toBeNull();
   });
 
   it('returns undefined when no models are available', () => {

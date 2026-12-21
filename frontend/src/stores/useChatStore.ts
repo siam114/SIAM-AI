@@ -74,7 +74,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
 
     const selectedModel = MOCK_MODELS.find((m) => m.id === get().selectedModelId) ?? MOCK_MODELS[0];
     const modelsState = useModelsStore.getState();
-    if (modelsState.hasLoaded && !modelsState.isModelAvailable(selectedModel.id)) {
+    if (modelsState.status === 'idle' || modelsState.status === 'loading') {
+      set({
+        error: 'AI model availability is still loading. Please wait a moment and try again.',
+      });
+      return;
+    }
+    if (modelsState.status === 'error') {
+      set({
+        error: 'Unable to verify AI model availability. Please retry loading models.',
+      });
+      return;
+    }
+    if (!modelsState.isModelAvailable(selectedModel.id)) {
       set({
         error: 'Selected AI model is currently unavailable. Please choose an available model.',
       });
