@@ -3,6 +3,7 @@ import { ApiClientError } from '@/lib/apiClient';
 import * as chatService from '@/services/chat.service';
 import { useAIPreferencesStore } from '@/stores/useAIPreferencesStore';
 import { useChatStore } from '@/stores/useChatStore';
+import { useModelsStore } from '@/stores/useModelsStore';
 
 describe('useChatStore', () => {
   beforeEach(() => {
@@ -91,6 +92,34 @@ describe('useChatStore', () => {
     expect(useChatStore.getState().isThinking).toBe(false);
     expect(useChatStore.getState().coreState).toBe('idle');
     expect(useChatStore.getState().error).toBeNull();
+  });
+
+  it('blocks chat request when selected model is unavailable', async () => {
+    useModelsStore.setState({
+      models: [
+        {
+          id: 'gpt-4.1',
+          provider: 'openai',
+          displayName: 'GPT-4.1',
+          capabilities: { chat: true, streaming: true },
+          available: false,
+        },
+      ],
+      hasLoaded: true,
+    });
+
+    const streamSpy = vi.spyOn(chatService, 'streamChatCompletion');
+    const sendSpy = vi.spyOn(chatService, 'sendChatCompletion');
+
+    await useChatStore.getState().sendMessage('Should be blocked');
+
+    expect(streamSpy).not.toHaveBeenCalled();
+    expect(sendSpy).not.toHaveBeenCalled();
+    expect(useChatStore.getState().error).toBe(
+      'Selected AI model is currently unavailable. Please choose an available model.'
+    );
+
+    useModelsStore.setState({ models: [], hasLoaded: false });
   });
 });
 

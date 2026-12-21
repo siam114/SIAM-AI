@@ -4,6 +4,7 @@ import { NeuralAICoreState } from '@/features/ai/components/NeuralAICore';
 import { ApiClientError } from '@/lib/apiClient';
 import { sendChatCompletion, streamChatCompletion } from '@/services/chat.service';
 import { useAIPreferencesStore } from '@/stores/useAIPreferencesStore';
+import { useModelsStore } from '@/stores/useModelsStore';
 import { ChatMessage } from '@/types/chat';
 
 interface ChatState {
@@ -72,6 +73,13 @@ export const useChatStore = create<ChatState>((set, get) => ({
     };
 
     const selectedModel = MOCK_MODELS.find((m) => m.id === get().selectedModelId) ?? MOCK_MODELS[0];
+    const modelsState = useModelsStore.getState();
+    if (modelsState.hasLoaded && !modelsState.isModelAvailable(selectedModel.id)) {
+      set({
+        error: 'Selected AI model is currently unavailable. Please choose an available model.',
+      });
+      return;
+    }
     const { temperature, streamingEnabled } = useAIPreferencesStore.getState();
     const conversationHistory = [...get().messages, userMessage].map((m) => ({
       role: m.role,

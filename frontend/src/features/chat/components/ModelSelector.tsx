@@ -1,20 +1,55 @@
 'use client';
 
-import { Check, ChevronDown, Cpu } from 'lucide-react';
-import { useState } from 'react';
-import { MOCK_MODELS } from '@/features/chat/mockChat';
-import { AIProvider } from '@/types/chat';
+import { AlertCircle, Check, ChevronDown, Cpu } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { AI_MODELS } from '@/config/aiModels';
+import { AiModelInfo } from '@/services/ai.service';
+import { useModelsStore } from '@/stores/useModelsStore';
 
 interface ModelSelectorProps {
   selectedModelId: string;
   onSelectModel: (modelId: string) => void;
 }
 
-const PROVIDERS: AIProvider[] = ['OpenAI', 'Google'];
+const PROVIDER_GROUPS: Array<{ key: 'openai' | 'gemini'; label: string }> = [
+  { key: 'openai', label: 'OpenAI' },
+  { key: 'gemini', label: 'Google' },
+];
 
 export function ModelSelector({ selectedModelId, onSelectModel }: ModelSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const selectedModel = MOCK_MODELS.find((m) => m.id === selectedModelId) ?? MOCK_MODELS[0];
+  const { models, isLoading, hasLoaded, error, loadModels } = useModelsStore();
+
+  useEffect(() => {
+    void loadModels();
+  }, [loadModels]);
+
+  const displayModels: AiModelInfo[] =
+    models.length > 0
+      ? models
+      : AI_MODELS.map((m) => ({
+          id: m.id,
+          provider: m.provider === 'OpenAI' ? 'openai' : 'gemini',
+          displayName: m.name,
+          capabilities: { chat: true, streaming: true },
+          available: !hasLoaded,
+        }));
+
+  useEffect(() => {
+    if (!hasLoaded || models.length === 0) {
+      return;
+    }
+    const current = models.find((m) => m.id === selectedModelId);
+    if (!current || !current.available) {
+      const fallback = models.find((m) => m.available);
+      if (fallback && fallback.id !== selectedModelId) {
+        onSelectModel(fallback.id);
+      }
+    }
+  }, [hasLoaded, models, selectedModelId, onSelectModel]);
+
+  const selectedModel = displayModels.find((m) => m.id === selectedModelId) ?? displayModels[0];
+  const hasAnyAvailable = displayModels.some((m) => m.available);
 
   return (
     <div className="relative">
@@ -27,7 +62,9 @@ export function ModelSelector({ selectedModelId, onSelectModel }: ModelSelectorP
         className="flex items-center gap-2 rounded-lg border border-border bg-card px-2.5 py-1.5 text-xs font-medium text-foreground transition-colors hover:bg-accent"
       >
         <Cpu className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
-        <span className="max-w-[120px] truncate sm:max-w-none">{selectedModel.name}</span>
+        <span className="max-w-[120px] truncate sm:max-w-none">
+          {selectedModel?.displayName ?? 'Select model'}
+        </span>
         <ChevronDown
           className={`h-3.5 w-3.5 text-muted-foreground transition-transform ${
             isOpen ? 'rotate-180' : ''
@@ -40,35 +77,65 @@ export function ModelSelector({ selectedModelId, onSelectModel }: ModelSelectorP
         <div
           role="listbox"
           aria-label="Available AI models"
-          className="surface-elevated absolute right-0 z-30 mt-2 w-56 p-1.5"
+          className="surface-elevated absolute right-0 z-30 mt-2 w-64 p-1.5"
         >
-          {PROVIDERS.map((provider) => {
-            const models = MOCK_MODELS.filter((m) => m.provider === provider);
+          {isLoading && (
+            <p className="px-2.5 py-1.5 text-xs text-muted-foreground">Loading models...</p>
+          )}
+          {error && (
+            <p className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" />
+              <span>{error}</span>
+            </p>
+          )}
+          {hasLoaded && !hasAnyAvailable && (
+            <p className="px-2.5 py-1.5 text-xs text-muted-foreground">
+              No AI models are currently available. Configure an API key on the backend.
+            </p>
+          )}
+          {PROVIDER_GROUPS.map(({ key, label }) => {
+            const groupModels = displayModels.filter((m) => m.provider === key);
+            if (groupModels.length === 0) {
+              return null;
+            }
             return (
-              <div key={provider} className="py-1">
+              <div key={key} className="py-1">
                 <p className="px-2 pb-1 text-[10px] font-semibold tracking-wider text-muted-foreground uppercase">
-                  {provider}
+                  {label}
                 </p>
-                {models.map((model) => {
-                  const isSelected = model.id === selectedModel.id;
+                {groupModels.map((model) => {
+                  const isSelected = model.id === selectedModel?.id;
+                  const isDisabled = !model.available;
                   return (
                     <button
                       key={model.id}
                       type="button"
                       role="option"
                       aria-selected={isSelected}
+                      aria-disabled={isDisabled}
+                      disabled={isDisabled}
+                      title={
+                        isDisabled ? `${label} API key is not configured on the backend` : undefined
+                      }
                       onClick={() => {
+                        if (isDisabled) return;
                         onSelectModel(model.id);
                         setIsOpen(false);
                       }}
                       className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-xs transition-colors ${
-                        isSelected
-                          ? 'bg-accent font-medium text-foreground'
-                          : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+                        isDisabled
+                          ? 'cursor-not-allowed text-muted-foreground/50'
+                          : isSelected
+                            ? 'bg-accent font-medium text-foreground'
+                            : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
                       }`}
                     >
-                      <span>{model.name}</span>
-                      {isSelected && <Check className="h-3.5 w-3.5 text-primary" />}
+                      <span>{model.displayName}</span>
+                      {isDisabled ? (
+                        <span className="text-[10px] text-muted-foreground/70">Unavailable</span>
+                      ) : (
+                        isSelected && <Check className="h-3.5 w-3.5 text-primary" />
+                      )}
                     </button>
                   );
                 })}
