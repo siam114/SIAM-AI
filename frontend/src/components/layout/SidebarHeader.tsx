@@ -1,6 +1,7 @@
 'use client';
 
-import { PanelLeftClose, PanelLeftOpen, Sparkles, X } from 'lucide-react';
+import { PanelLeftClose, PanelLeftOpen, X } from 'lucide-react';
+import { NeuralAICore } from '@/features/ai/components/NeuralAICore';
 
 interface SidebarHeaderProps {
   isCollapsed?: boolean;
@@ -18,8 +19,8 @@ export function SidebarHeader({
   return (
     <div className="flex h-14 items-center justify-between border-b border-border px-3">
       <div className="flex items-center gap-2.5 overflow-hidden">
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/15 text-primary">
-          <Sparkles className="h-4 w-4" aria-hidden="true" />
+        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/10">
+          <NeuralAICore size={26} state="idle" />
         </div>
         {!isCollapsed && (
           <div className="flex items-center gap-2 truncate">

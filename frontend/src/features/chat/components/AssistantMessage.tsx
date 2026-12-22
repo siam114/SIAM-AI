@@ -1,6 +1,7 @@
 'use client';
 
-import { Check, Copy, RotateCcw, Sparkles } from 'lucide-react';
+import { Check, Copy, RotateCcw } from 'lucide-react';
+import { NeuralAICore } from '@/features/ai/components/NeuralAICore';
 import { useEffect, useRef, useState } from 'react';
 import { ChatMessage } from '@/types/chat';
 
@@ -44,8 +45,8 @@ export function AssistantMessage({ message, isThinking, onRegenerate }: Assistan
 
   return (
     <div className="group flex items-start gap-3">
-      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-primary">
-        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+      <div className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-border bg-card">
+        <NeuralAICore size={22} state="idle" />
       </div>
 
       <div className="min-w-0 flex-1 space-y-1.5">

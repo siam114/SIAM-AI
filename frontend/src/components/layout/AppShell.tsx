@@ -1,6 +1,7 @@
 'use client';
 
-import { Menu, Sparkles } from 'lucide-react';
+import { Menu } from 'lucide-react';
+import { NeuralAICore } from '@/features/ai/components/NeuralAICore';
 import { ChatWorkspace } from '@/features/chat/components/ChatWorkspace';
 import { MOCK_CONVERSATIONS } from '@/features/chat/mockConversations';
 import { useChatStore } from '@/stores/useChatStore';
@@ -63,7 +64,7 @@ export function AppShell() {
             <Menu className="h-5 w-5" />
           </button>
           <div className="flex items-center gap-2">
-            <Sparkles className="h-4 w-4 text-primary" aria-hidden="true" />
+            <NeuralAICore size={22} state="idle" />
             <span className="text-sm font-semibold tracking-tight">SIAM AI</span>
           </div>
         </header>
