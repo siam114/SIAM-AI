@@ -1,13 +1,19 @@
+import { ChatMessage } from '@/types/chat';
 import { Conversation, ConversationGroup } from '@/types/conversation';
 
 export const CONVERSATIONS_STORAGE_KEY = 'siam-ai-conversations';
+export const CONVERSATIONS_STORAGE_VERSION = 1;
 
 export interface PersistedConversationsState {
+  version?: number;
   conversations: Conversation[];
   activeConversationId: string | null;
 }
 
-const isValidConversation = (value: unknown): value is Conversation => {
+const isValidIsoTimestamp = (value: unknown): value is string =>
+  typeof value === 'string' && !Number.isNaN(new Date(value).getTime());
+
+const isValidMessage = (value: unknown): value is ChatMessage => {
   if (typeof value !== 'object' || value === null) {
     return false;
   }
@@ -15,34 +21,82 @@ const isValidConversation = (value: unknown): value is Conversation => {
   return (
     typeof record.id === 'string' &&
     record.id.length > 0 &&
-    typeof record.title === 'string' &&
-    Array.isArray(record.messages) &&
-    typeof record.modelId === 'string' &&
-    typeof record.createdAt === 'string' &&
-    typeof record.updatedAt === 'string'
+    (record.role === 'user' || record.role === 'assistant') &&
+    typeof record.content === 'string' &&
+    typeof record.timestamp === 'string'
   );
+};
+
+const sanitizeConversation = (value: unknown): Conversation | null => {
+  if (typeof value !== 'object' || value === null) {
+    return null;
+  }
+  const record = value as Record<string, unknown>;
+  if (
+    typeof record.id !== 'string' ||
+    record.id.length === 0 ||
+    typeof record.title !== 'string' ||
+    !Array.isArray(record.messages) ||
+    typeof record.modelId !== 'string'
+  ) {
+    return null;
+  }
+
+  const now = new Date().toISOString();
+  const createdAt = isValidIsoTimestamp(record.createdAt) ? record.createdAt : now;
+  const updatedAt = isValidIsoTimestamp(record.updatedAt) ? record.updatedAt : createdAt;
+
+  return {
+    id: record.id,
+    title: record.title.trim() || 'New Chat',
+    isTitleManual: typeof record.isTitleManual === 'boolean' ? record.isTitleManual : undefined,
+    messages: record.messages.filter(isValidMessage),
+    modelId: record.modelId,
+    createdAt,
+    updatedAt,
+  };
 };
 
 export const loadConversationsFromStorage = (): PersistedConversationsState => {
   if (typeof window === 'undefined') {
-    return { conversations: [], activeConversationId: null };
+    return {
+      version: CONVERSATIONS_STORAGE_VERSION,
+      conversations: [],
+      activeConversationId: null,
+    };
   }
 
   try {
     const raw = window.localStorage.getItem(CONVERSATIONS_STORAGE_KEY);
     if (!raw) {
-      return { conversations: [], activeConversationId: null };
+      return {
+        version: CONVERSATIONS_STORAGE_VERSION,
+        conversations: [],
+        activeConversationId: null,
+      };
     }
 
     const parsed: unknown = JSON.parse(raw);
     if (typeof parsed !== 'object' || parsed === null) {
-      return { conversations: [], activeConversationId: null };
+      return {
+        version: CONVERSATIONS_STORAGE_VERSION,
+        conversations: [],
+        activeConversationId: null,
+      };
     }
 
     const record = parsed as Record<string, unknown>;
-    const conversations = Array.isArray(record.conversations)
-      ? record.conversations.filter(isValidConversation)
-      : [];
+    const rawConversations = Array.isArray(record.conversations) ? record.conversations : [];
+    const seenIds = new Set<string>();
+    const conversations: Conversation[] = [];
+
+    for (const item of rawConversations) {
+      const sanitized = sanitizeConversation(item);
+      if (sanitized && !seenIds.has(sanitized.id)) {
+        seenIds.add(sanitized.id);
+        conversations.push(sanitized);
+      }
+    }
 
     const activeId =
       typeof record.activeConversationId === 'string' &&
@@ -50,22 +104,54 @@ export const loadConversationsFromStorage = (): PersistedConversationsState => {
         ? record.activeConversationId
         : (conversations[0]?.id ?? null);
 
-    return { conversations, activeConversationId: activeId };
+    return {
+      version: CONVERSATIONS_STORAGE_VERSION,
+      conversations,
+      activeConversationId: activeId,
+    };
   } catch {
-    return { conversations: [], activeConversationId: null };
+    return {
+      version: CONVERSATIONS_STORAGE_VERSION,
+      conversations: [],
+      activeConversationId: null,
+    };
   }
 };
 
-export const saveConversationsToStorage = (state: PersistedConversationsState): void => {
+export const saveConversationsToStorage = (state: PersistedConversationsState): boolean => {
   if (typeof window === 'undefined') {
-    return;
+    return false;
   }
 
   try {
-    window.localStorage.setItem(CONVERSATIONS_STORAGE_KEY, JSON.stringify(state));
+    const payload: PersistedConversationsState = {
+      version: CONVERSATIONS_STORAGE_VERSION,
+      conversations: state.conversations,
+      activeConversationId: state.activeConversationId,
+    };
+    window.localStorage.setItem(CONVERSATIONS_STORAGE_KEY, JSON.stringify(payload));
+    return true;
   } catch {
-    // Ignore storage quota or access errors gracefully
+    // Ignore storage quota or access errors gracefully without overwriting existing data
+    return false;
   }
+};
+
+export const searchConversations = (
+  conversations: Conversation[],
+  query: string
+): Conversation[] => {
+  const normalized = query.trim().toLowerCase();
+  if (!normalized) {
+    return conversations;
+  }
+
+  return conversations.filter((conv) => {
+    if (conv.title.toLowerCase().includes(normalized)) {
+      return true;
+    }
+    return conv.messages.some((msg) => msg.content.toLowerCase().includes(normalized));
+  });
 };
 
 export const generateConversationTitle = (firstMessage: string): string => {

@@ -1,6 +1,6 @@
 'use client';
 
-import { Plus, Search } from 'lucide-react';
+import { Plus, Search, X } from 'lucide-react';
 
 interface SidebarNavigationProps {
   isCollapsed?: boolean;
@@ -49,13 +49,24 @@ export function SidebarNavigation({
             aria-hidden="true"
           />
           <input
-            type="search"
+            type="text"
             value={searchQuery}
             onChange={(e) => onSearchChange(e.target.value)}
             placeholder="Search conversations..."
             aria-label="Search conversations"
-            className="w-full rounded-lg border border-border bg-input py-1.5 pr-3 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
+            className="w-full rounded-lg border border-border bg-input py-1.5 pr-8 pl-8 text-xs text-foreground placeholder:text-muted-foreground focus:border-ring focus:outline-none"
           />
+          {searchQuery.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear search"
+              title="Clear search"
+              className="absolute top-1/2 right-2 -translate-y-1/2 rounded p-0.5 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
+            </button>
+          )}
         </div>
       )}
     </div>

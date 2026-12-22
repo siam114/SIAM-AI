@@ -4,7 +4,7 @@ import { Menu } from 'lucide-react';
 import { useEffect } from 'react';
 import { NeuralAICore } from '@/features/ai/components/NeuralAICore';
 import { ChatWorkspace } from '@/features/chat/components/ChatWorkspace';
-import { getConversationGroup } from '@/lib/conversationStorage';
+import { getConversationGroup, searchConversations } from '@/lib/conversationStorage';
 import { useChatStore } from '@/stores/useChatStore';
 import { useLayoutStore } from '@/stores/useLayoutStore';
 import { MobileSidebar } from './MobileSidebar';
@@ -35,7 +35,8 @@ export function AppShell() {
     initConversations();
   }, [initConversations]);
 
-  const sidebarItems = [...conversations]
+  const filteredConversations = searchConversations(conversations, searchQuery);
+  const sidebarItems = [...filteredConversations]
     .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
     .map((c) => ({
       id: c.id,
