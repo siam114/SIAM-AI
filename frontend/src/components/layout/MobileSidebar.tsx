@@ -16,6 +16,8 @@ interface MobileSidebarProps {
   onNewChat: () => void;
   onSearchChange: (query: string) => void;
   onSelectConversation: (id: string) => void;
+  onRenameConversation?: (id: string, title: string) => void;
+  onDeleteConversation?: (id: string) => void;
 }
 
 export function MobileSidebar({
@@ -27,6 +29,8 @@ export function MobileSidebar({
   onNewChat,
   onSearchChange,
   onSelectConversation,
+  onRenameConversation,
+  onDeleteConversation,
 }: MobileSidebarProps) {
   const prefersReducedMotion = useReducedMotion();
   const duration = prefersReducedMotion ? 0 : 0.2;
@@ -63,6 +67,8 @@ export function MobileSidebar({
               activeConversationId={activeConversationId}
               searchQuery={searchQuery}
               onSelectConversation={onSelectConversation}
+              onRenameConversation={onRenameConversation}
+              onDeleteConversation={onDeleteConversation}
             />
             <UserProfile />
           </motion.aside>

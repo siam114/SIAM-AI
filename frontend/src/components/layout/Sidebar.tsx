@@ -15,6 +15,8 @@ interface SidebarProps {
   onNewChat: () => void;
   onSearchChange: (query: string) => void;
   onSelectConversation: (id: string) => void;
+  onRenameConversation?: (id: string, title: string) => void;
+  onDeleteConversation?: (id: string) => void;
 }
 
 export function Sidebar({
@@ -26,6 +28,8 @@ export function Sidebar({
   onNewChat,
   onSearchChange,
   onSelectConversation,
+  onRenameConversation,
+  onDeleteConversation,
 }: SidebarProps) {
   return (
     <aside
@@ -48,6 +52,8 @@ export function Sidebar({
         searchQuery={searchQuery}
         isCollapsed={isCollapsed}
         onSelectConversation={onSelectConversation}
+        onRenameConversation={onRenameConversation}
+        onDeleteConversation={onDeleteConversation}
       />
       <UserProfile isCollapsed={isCollapsed} />
     </aside>

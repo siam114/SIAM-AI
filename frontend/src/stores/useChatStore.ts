@@ -2,17 +2,30 @@ import { create } from 'zustand';
 import { MOCK_MODELS } from '@/features/chat/mockChat';
 import { NeuralAICoreState } from '@/features/ai/components/NeuralAICore';
 import { ApiClientError } from '@/lib/apiClient';
+import {
+  generateConversationTitle,
+  loadConversationsFromStorage,
+  saveConversationsToStorage,
+} from '@/lib/conversationStorage';
 import { sendChatCompletion, streamChatCompletion } from '@/services/chat.service';
 import { useAIPreferencesStore } from '@/stores/useAIPreferencesStore';
 import { useModelsStore } from '@/stores/useModelsStore';
 import { ChatMessage } from '@/types/chat';
+import { Conversation } from '@/types/conversation';
 
 interface ChatState {
+  conversations: Conversation[];
+  activeConversationId: string | null;
   messages: ChatMessage[];
   selectedModelId: string;
   isThinking: boolean;
   coreState: NeuralAICoreState;
   error: string | null;
+  initConversations: () => void;
+  createNewConversation: () => void;
+  selectConversation: (conversationId: string) => void;
+  renameConversation: (conversationId: string, title: string) => void;
+  deleteConversation: (conversationId: string) => void;
   setSelectedModelId: (modelId: string) => void;
   clearError: () => void;
   cancelActiveRequest: () => void;
@@ -67,6 +80,51 @@ const checkModelAvailability = (
 };
 
 export const useChatStore = create<ChatState>((set, get) => {
+  const syncConversation = (messages: ChatMessage[], modelId: string): void => {
+    const { conversations, activeConversationId } = get();
+    const now = new Date().toISOString();
+    const firstUserMsg = messages.find((m) => m.role === 'user')?.content ?? '';
+
+    let nextConversations: Conversation[];
+    let nextActiveId = activeConversationId;
+
+    if (activeConversationId && conversations.some((c) => c.id === activeConversationId)) {
+      nextConversations = conversations.map((c) => {
+        if (c.id !== activeConversationId) {
+          return c;
+        }
+        const shouldAutoTitle =
+          !c.isTitleManual && c.title === 'New Chat' && firstUserMsg.length > 0;
+        return {
+          ...c,
+          title: shouldAutoTitle ? generateConversationTitle(firstUserMsg) : c.title,
+          messages,
+          modelId,
+          updatedAt: now,
+        };
+      });
+    } else {
+      const newId = `conv-${Date.now()}`;
+      nextActiveId = newId;
+      const newConv: Conversation = {
+        id: newId,
+        title: firstUserMsg ? generateConversationTitle(firstUserMsg) : 'New Chat',
+        isTitleManual: false,
+        messages,
+        modelId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      nextConversations = [newConv, ...conversations];
+    }
+
+    set({ conversations: nextConversations, activeConversationId: nextActiveId });
+    saveConversationsToStorage({
+      conversations: nextConversations,
+      activeConversationId: nextActiveId,
+    });
+  };
+
   const runCompletion = async (
     baseMessages: ChatMessage[],
     existingAssistantId?: string
@@ -122,6 +180,7 @@ export const useChatStore = create<ChatState>((set, get) => {
           isThinking: false,
           coreState: 'responding',
         }));
+        syncConversation(get().messages, selectedModel.id);
 
         respondingTimer = setTimeout(() => {
           set({ coreState: 'idle' });
@@ -184,6 +243,7 @@ export const useChatStore = create<ChatState>((set, get) => {
               isThinking: false,
               coreState: 'responding',
             });
+            syncConversation(get().messages, selectedModel.id);
             respondingTimer = setTimeout(() => {
               set({ coreState: 'idle' });
               respondingTimer = null;
@@ -212,15 +272,114 @@ export const useChatStore = create<ChatState>((set, get) => {
         coreState: 'idle',
         error: isCancelled ? null : errorMessage,
       }));
+      syncConversation(get().messages, selectedModel.id);
     }
   };
 
   return {
+    conversations: [],
+    activeConversationId: null,
     messages: [],
     selectedModelId: MOCK_MODELS[0].id,
     isThinking: false,
     coreState: 'idle',
     error: null,
+    initConversations: () => {
+      const { conversations, activeConversationId } = loadConversationsFromStorage();
+      const activeConv = conversations.find((c) => c.id === activeConversationId);
+      set({
+        conversations,
+        activeConversationId,
+        messages: activeConv?.messages ?? [],
+        selectedModelId: activeConv?.modelId ?? get().selectedModelId,
+      });
+    },
+    createNewConversation: () => {
+      clearTimersAndRequests();
+      const now = new Date().toISOString();
+      const newConv: Conversation = {
+        id: `conv-${Date.now()}`,
+        title: 'New Chat',
+        isTitleManual: false,
+        messages: [],
+        modelId: get().selectedModelId,
+        createdAt: now,
+        updatedAt: now,
+      };
+      const nextConversations = [newConv, ...get().conversations];
+      set({
+        conversations: nextConversations,
+        activeConversationId: newConv.id,
+        messages: [],
+        isThinking: false,
+        coreState: 'idle',
+        error: null,
+      });
+      saveConversationsToStorage({
+        conversations: nextConversations,
+        activeConversationId: newConv.id,
+      });
+    },
+    selectConversation: (conversationId) => {
+      const target = get().conversations.find((c) => c.id === conversationId);
+      if (!target) {
+        return;
+      }
+      clearTimersAndRequests();
+      set({
+        activeConversationId: target.id,
+        messages: target.messages,
+        selectedModelId: target.modelId || get().selectedModelId,
+        isThinking: false,
+        coreState: 'idle',
+        error: null,
+      });
+      saveConversationsToStorage({
+        conversations: get().conversations,
+        activeConversationId: target.id,
+      });
+    },
+    renameConversation: (conversationId, title) => {
+      const trimmed = title.trim();
+      if (!trimmed) {
+        return;
+      }
+      const now = new Date().toISOString();
+      const nextConversations = get().conversations.map((c) =>
+        c.id === conversationId ? { ...c, title: trimmed, isTitleManual: true, updatedAt: now } : c
+      );
+      set({ conversations: nextConversations });
+      saveConversationsToStorage({
+        conversations: nextConversations,
+        activeConversationId: get().activeConversationId,
+      });
+    },
+    deleteConversation: (conversationId) => {
+      const remaining = get().conversations.filter((c) => c.id !== conversationId);
+      const isDeletingActive = get().activeConversationId === conversationId;
+      if (isDeletingActive) {
+        clearTimersAndRequests();
+        const nextActive = remaining[0] ?? null;
+        set({
+          conversations: remaining,
+          activeConversationId: nextActive?.id ?? null,
+          messages: nextActive?.messages ?? [],
+          isThinking: false,
+          coreState: 'idle',
+          error: null,
+        });
+        saveConversationsToStorage({
+          conversations: remaining,
+          activeConversationId: nextActive?.id ?? null,
+        });
+      } else {
+        set({ conversations: remaining });
+        saveConversationsToStorage({
+          conversations: remaining,
+          activeConversationId: get().activeConversationId,
+        });
+      }
+    },
     setSelectedModelId: (modelId) => set({ selectedModelId: modelId }),
     clearError: () => set({ error: null }),
     cancelActiveRequest: () => {

@@ -1,9 +1,10 @@
 'use client';
 
 import { Menu } from 'lucide-react';
+import { useEffect } from 'react';
 import { NeuralAICore } from '@/features/ai/components/NeuralAICore';
 import { ChatWorkspace } from '@/features/chat/components/ChatWorkspace';
-import { MOCK_CONVERSATIONS } from '@/features/chat/mockConversations';
+import { getConversationGroup } from '@/lib/conversationStorage';
 import { useChatStore } from '@/stores/useChatStore';
 import { useLayoutStore } from '@/stores/useLayoutStore';
 import { MobileSidebar } from './MobileSidebar';
@@ -13,44 +14,71 @@ export function AppShell() {
   const {
     isSidebarCollapsed,
     isMobileSidebarOpen,
-    activeConversationId,
     searchQuery,
     toggleSidebarCollapsed,
     openMobileSidebar,
     closeMobileSidebar,
-    setActiveConversation,
     setSearchQuery,
   } = useLayoutStore();
 
-  const clearMessages = useChatStore((state) => state.clearMessages);
+  const {
+    conversations,
+    activeConversationId,
+    initConversations,
+    createNewConversation,
+    selectConversation,
+    renameConversation,
+    deleteConversation,
+  } = useChatStore();
+
+  useEffect(() => {
+    initConversations();
+  }, [initConversations]);
+
+  const sidebarItems = [...conversations]
+    .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+    .map((c) => ({
+      id: c.id,
+      title: c.title,
+      group: getConversationGroup(c.updatedAt),
+    }));
 
   const handleNewChat = () => {
-    setActiveConversation(null);
-    clearMessages();
+    createNewConversation();
+    closeMobileSidebar();
+  };
+
+  const handleSelectConversation = (id: string) => {
+    selectConversation(id);
+    closeMobileSidebar();
   };
 
   return (
     <div className="flex h-dvh w-full overflow-hidden bg-background text-foreground">
       <Sidebar
-        conversations={MOCK_CONVERSATIONS}
+        conversations={sidebarItems}
         activeConversationId={activeConversationId}
         searchQuery={searchQuery}
         isCollapsed={isSidebarCollapsed}
         onToggleCollapse={toggleSidebarCollapsed}
         onNewChat={handleNewChat}
         onSearchChange={setSearchQuery}
-        onSelectConversation={setActiveConversation}
+        onSelectConversation={handleSelectConversation}
+        onRenameConversation={renameConversation}
+        onDeleteConversation={deleteConversation}
       />
 
       <MobileSidebar
         isOpen={isMobileSidebarOpen}
-        conversations={MOCK_CONVERSATIONS}
+        conversations={sidebarItems}
         activeConversationId={activeConversationId}
         searchQuery={searchQuery}
         onClose={closeMobileSidebar}
         onNewChat={handleNewChat}
         onSearchChange={setSearchQuery}
-        onSelectConversation={setActiveConversation}
+        onSelectConversation={handleSelectConversation}
+        onRenameConversation={renameConversation}
+        onDeleteConversation={deleteConversation}
       />
 
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">

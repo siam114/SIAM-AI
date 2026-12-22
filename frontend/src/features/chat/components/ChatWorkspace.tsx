@@ -1,17 +1,16 @@
 'use client';
 
 import { RotateCcw, X } from 'lucide-react';
-import { MOCK_CONVERSATIONS } from '@/features/chat/mockConversations';
 import { useChatStore } from '@/stores/useChatStore';
-import { useLayoutStore } from '@/stores/useLayoutStore';
 import { ChatHeader } from './ChatHeader';
 import { MessageComposer } from './MessageComposer';
 import { MessageList } from './MessageList';
 import { WelcomeScreen } from './WelcomeScreen';
 
 export function ChatWorkspace() {
-  const activeConversationId = useLayoutStore((state) => state.activeConversationId);
   const {
+    conversations,
+    activeConversationId,
     messages,
     selectedModelId,
     isThinking,
@@ -26,7 +25,7 @@ export function ChatWorkspace() {
     editAndResendMessage,
   } = useChatStore();
 
-  const activeConversation = MOCK_CONVERSATIONS.find((c) => c.id === activeConversationId);
+  const activeConversation = conversations.find((c) => c.id === activeConversationId);
   const headerTitle = activeConversation ? activeConversation.title : 'New Chat';
 
   return (
