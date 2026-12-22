@@ -24,6 +24,19 @@ export function ModelSelector({ selectedModelId, onSelectModel }: ModelSelectorP
     void loadModels();
   }, [loadModels]);
 
+  useEffect(() => {
+    if (!isOpen) {
+      return;
+    }
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setIsOpen(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [isOpen]);
+
   const displayModels: AiModelInfo[] =
     models.length > 0
       ? models

@@ -35,6 +35,15 @@ export function UserMessage({ message, isThinking, onEditAndResend }: UserMessag
           <textarea
             value={draft}
             onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                e.preventDefault();
+                handleCancel();
+              } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+                e.preventDefault();
+                handleSave();
+              }
+            }}
             rows={3}
             aria-label="Edit message"
             className="w-full resize-none bg-transparent text-sm leading-relaxed text-foreground focus:outline-none"
