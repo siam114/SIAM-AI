@@ -2,6 +2,7 @@
 
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { ConversationItem } from '@/types/conversation';
+import { ConversationDataControls } from './ConversationDataControls';
 import { ConversationList } from './ConversationList';
 import { SidebarHeader } from './SidebarHeader';
 import { SidebarNavigation } from './SidebarNavigation';
@@ -70,6 +71,7 @@ export function MobileSidebar({
               onRenameConversation={onRenameConversation}
               onDeleteConversation={onDeleteConversation}
             />
+            <ConversationDataControls />
             <UserProfile />
           </motion.aside>
         </div>

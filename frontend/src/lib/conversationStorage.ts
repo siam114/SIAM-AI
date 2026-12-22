@@ -27,7 +27,7 @@ const isValidMessage = (value: unknown): value is ChatMessage => {
   );
 };
 
-const sanitizeConversation = (value: unknown): Conversation | null => {
+export const sanitizeConversation = (value: unknown): Conversation | null => {
   if (typeof value !== 'object' || value === null) {
     return null;
   }

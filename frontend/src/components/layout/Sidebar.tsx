@@ -1,6 +1,7 @@
 'use client';
 
 import { ConversationItem } from '@/types/conversation';
+import { ConversationDataControls } from './ConversationDataControls';
 import { ConversationList } from './ConversationList';
 import { SidebarHeader } from './SidebarHeader';
 import { SidebarNavigation } from './SidebarNavigation';
@@ -55,6 +56,7 @@ export function Sidebar({
         onRenameConversation={onRenameConversation}
         onDeleteConversation={onDeleteConversation}
       />
+      <ConversationDataControls isCollapsed={isCollapsed} />
       <UserProfile isCollapsed={isCollapsed} />
     </aside>
   );

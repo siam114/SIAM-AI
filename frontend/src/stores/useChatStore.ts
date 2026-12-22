@@ -26,6 +26,7 @@ interface ChatState {
   selectConversation: (conversationId: string) => void;
   renameConversation: (conversationId: string, title: string) => void;
   deleteConversation: (conversationId: string) => void;
+  importConversations: (conversationsToImport: Conversation[]) => boolean;
   setSelectedModelId: (modelId: string) => void;
   clearError: () => void;
   cancelActiveRequest: () => void;
@@ -379,6 +380,21 @@ export const useChatStore = create<ChatState>((set, get) => {
           activeConversationId: get().activeConversationId,
         });
       }
+    },
+    importConversations: (conversationsToImport) => {
+      if (conversationsToImport.length === 0) {
+        return true;
+      }
+      const nextConversations = [...conversationsToImport, ...get().conversations];
+      const saved = saveConversationsToStorage({
+        conversations: nextConversations,
+        activeConversationId: get().activeConversationId,
+      });
+      if (!saved) {
+        return false;
+      }
+      set({ conversations: nextConversations });
+      return true;
     },
     setSelectedModelId: (modelId) => set({ selectedModelId: modelId }),
     clearError: () => set({ error: null }),
