@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertCircle, Check, ChevronDown, Cpu } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AI_MODELS } from '@/config/aiModels';
 import { AiModelInfo } from '@/services/ai.service';
 import { useModelsStore } from '@/stores/useModelsStore';
@@ -18,6 +18,7 @@ const PROVIDER_GROUPS: Array<{ key: 'openai' | 'gemini'; label: string }> = [
 
 export function ModelSelector({ selectedModelId, onSelectModel }: ModelSelectorProps) {
   const [isOpen, setIsOpen] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
   const { models, isLoading, hasLoaded, error, loadModels } = useModelsStore();
 
   useEffect(() => {
@@ -31,6 +32,7 @@ export function ModelSelector({ selectedModelId, onSelectModel }: ModelSelectorP
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setIsOpen(false);
+        triggerRef.current?.focus();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
@@ -67,6 +69,7 @@ export function ModelSelector({ selectedModelId, onSelectModel }: ModelSelectorP
   return (
     <div className="relative">
       <button
+        ref={triggerRef}
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         aria-expanded={isOpen}

@@ -37,14 +37,31 @@ export function AppShell() {
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'o') {
+      if (e.key === 'Escape' && isMobileSidebarOpen) {
+        closeMobileSidebar();
+        return;
+      }
+
+      const target = e.target as HTMLElement | null;
+      const isTypingTarget =
+        target instanceof HTMLInputElement ||
+        target instanceof HTMLTextAreaElement ||
+        target instanceof HTMLSelectElement ||
+        Boolean(target?.isContentEditable);
+
+      if (
+        !isTypingTarget &&
+        (e.ctrlKey || e.metaKey) &&
+        e.shiftKey &&
+        e.key.toLowerCase() === 'o'
+      ) {
         e.preventDefault();
         createNewConversation();
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [createNewConversation]);
+  }, [createNewConversation, isMobileSidebarOpen, closeMobileSidebar]);
 
   const filteredConversations = searchConversations(conversations, searchQuery);
   const sidebarItems = [...filteredConversations]
