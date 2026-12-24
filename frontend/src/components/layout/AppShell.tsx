@@ -126,7 +126,7 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="flex min-h-0 flex-1 flex-col">
+        <main className="flex min-h-0 min-w-0 flex-1 flex-col">
           <ChatWorkspace />
         </main>
       </div>
